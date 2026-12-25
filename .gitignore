@@ -1,0 +1,17 @@
+# Local credentials / configuration
+.env
+.env.*
+!.env.example
+*.local.sql
+# Oracle data and client output
+*.dbf
+*.ctl
+*.dmp
+*.log
+*.lst
+*.spool
+# Editor / Python files
+.vscode/
+.idea/
+__pycache__/
+*.pyc
