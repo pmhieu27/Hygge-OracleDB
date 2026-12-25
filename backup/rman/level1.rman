@@ -1,0 +1,9 @@
+# &1 = existing backup directory. Level 1 is DIFFERENTIAL (no CUMULATIVE).
+# No automatic deletion; review retention separately.
+RUN {
+    ALLOCATE CHANNEL disk1 DEVICE TYPE DISK;
+    BACKUP AS COMPRESSED BACKUPSET INCREMENTAL LEVEL 1
+        DATABASE FORMAT '&1/db_level1_%d_%T_%U.bkp'
+        PLUS ARCHIVELOG FORMAT '&1/arc_%d_%T_%U.bkp';
+    RELEASE CHANNEL disk1;
+}

@@ -1,0 +1,9 @@
+# MANUAL TEMPLATE: &1 = verified absolute datafile number in CDB_DATA_FILES.
+# Only an application datafile (e.g. TBS_BANHANG), never SYSTEM/SYSAUX/UNDO here.
+# Connect RMAN to CDB root; original destination must be available.
+RUN {
+    SQL 'ALTER DATABASE DATAFILE &1 OFFLINE';
+    RESTORE DATAFILE &1;
+    RECOVER DATAFILE &1;
+    SQL 'ALTER DATABASE DATAFILE &1 ONLINE';
+}
