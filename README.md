@@ -1,67 +1,189 @@
 # Hygge OracleDB
 
-Cơ sở dữ liệu Oracle quản lý bán hàng, nhập hàng, giao hàng và danh mục dùng chung của Hygge. Mã được tổ chức lại từ `Nhom1Hygge_Chay.sql` theo nghiệp vụ và thứ tự phụ thuộc.
+**Cơ sở dữ liệu quản lý bán lẻ đa chi nhánh trên Oracle Database**
+
+Hygge OracleDB là dự án thực hành thiết kế và triển khai cơ sở dữ liệu quan hệ cho các nghiệp vụ bán hàng, nhập hàng, quản lý tồn kho và giao hàng. Dự án tập trung vào mô hình dữ liệu, tính toàn vẹn tham chiếu, tổ chức schema và lập trình PL/SQL ở tầng database.
+
+**Công nghệ:** Oracle Database · SQL · PL/SQL · SQL*Plus · Python 3 · Git
+
+| Thành phần | Quy mô |
+| --- | ---: |
+| Schema nghiệp vụ | 4 |
+| Bảng quan hệ | 17 |
+| Tablespace | 5 |
+| Sequence / trigger sinh mã | 10 / 10 |
+| Index bổ sung ngoài các index ràng buộc | 10 |
+| Bản ghi trong bộ dữ liệu khởi tạo | 285 |
+
+## Bài toán nghiệp vụ
+
+Một hệ thống bán lẻ đa chi nhánh cần liên kết thông tin khách hàng, nhân viên, hàng hóa và giao dịch trong cùng một mô hình dữ liệu. Hygge tổ chức các nghiệp vụ đó thành bốn nhóm:
+
+- **Danh mục và tồn kho:** quản lý khách hàng, nhóm khách, nhân viên, chức vụ, chi nhánh, hàng hóa, nhóm hàng và thương hiệu; lưu số lượng tồn theo từng cặp hàng hóa–chi nhánh.
+- **Bán hàng:** lưu kênh bán, hóa đơn, chi tiết hàng bán, thông tin thanh toán, chiết khấu và giảm giá.
+- **Nhập hàng:** quản lý nhà cung cấp, hóa đơn nhập, số lượng và đơn giá nhập theo từng mặt hàng.
+- **Giao hàng:** liên kết phiếu vận đơn với hóa đơn bán và đối tác vận chuyển; lưu trạng thái giao, thời gian giao, phí vận chuyển và các khoản thu hộ.
+
+Phạm vi hiện tại là tầng cơ sở dữ liệu và các script thực hành. Repository chưa có giao diện, API hoặc quy trình tự động cập nhật tồn kho khi phát sinh hóa đơn.
+
+## Kiến trúc dữ liệu
+
+Các bảng được chia theo schema để thể hiện ranh giới nghiệp vụ. Khóa ngoại liên schema và quyền `REFERENCES` kết nối dữ liệu giữa các nhóm.
+
+```mermaid
+flowchart LR
+    CORE["USER_CORE<br/>Danh mục và tồn kho<br/>9 bảng"]
+    SALES["USER_BANHANG<br/>Bán hàng<br/>3 bảng"]
+    PURCHASE["USER_NHAPHANG<br/>Nhập hàng<br/>3 bảng"]
+    SHIPPING["USER_GIAOHANG<br/>Giao hàng<br/>2 bảng"]
+
+    SALES -->|"Tham chiếu khách hàng, nhân viên, hàng hóa"| CORE
+    PURCHASE -->|"Tham chiếu nhân viên, hàng hóa"| CORE
+    SHIPPING -->|"Tham chiếu hóa đơn bán"| SALES
+```
+
+| Schema | Các bảng |
+| --- | --- |
+| `USER_CORE` | `NHOMKHACH`, `KHACHHANG`, `CHUCVU`, `CHINHANH`, `NHANVIEN`, `NHOMHANG`, `THUONGHIEU`, `HANGHOA`, `HANG_CHINHANH` |
+| `USER_BANHANG` | `KENHBAN`, `HOADONBAN`, `CHITIETHOADONBAN` |
+| `USER_NHAPHANG` | `NHACUNGCAP`, `HOADONNHAP`, `CHITIETHOADONNHAP` |
+| `USER_GIAOHANG` | `DOITACGIAOHANG`, `PHIEUVANDON` |
+
+Các bảng chi tiết hóa đơn dùng khóa chính ghép giữa mã hóa đơn và mã hàng. Bảng `HANG_CHINHANH` dùng khóa chính ghép giữa mã hàng và mã chi nhánh để phân biệt tồn kho của cùng một mặt hàng tại các địa điểm khác nhau.
+
+## Điểm nổi bật về kỹ thuật
+
+### Toàn vẹn dữ liệu
+
+Sử dụng `PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `NOT NULL` và `CHECK` để thể hiện các ràng buộc của mô hình. Một số trường như CCCD được ràng buộc duy nhất; số điện thoại được kiểm tra theo định dạng `0000-000-000` bằng `REGEXP_LIKE`.
+
+Các quan hệ tham chiếu bao phủ khách hàng–hóa đơn, hóa đơn–chi tiết, hàng hóa–chi nhánh và hóa đơn bán–phiếu vận đơn. Xem mã tại [sql/schema](sql/schema).
+
+### Sinh mã bằng PL/SQL
+
+Mười cặp sequence và trigger `BEFORE INSERT FOR EACH ROW` sinh mã khi trường mã đầu vào là `NULL`. Mã gồm tiền tố nghiệp vụ và số thứ tự được định dạng bằng `LPAD`, ví dụ `KH00001`, `HH0001`, `HDB000001` và `VD000001`.
+
+Logic sinh mã được đặt tại database để các lệnh INSERT dùng chung một cơ chế. Xem [sql/triggers](sql/triggers).
+
+### Tổ chức lưu trữ và index
+
+Năm tablespace phân tách dữ liệu dùng chung, bán hàng, nhập hàng, giao hàng và index. Cấu hình bao gồm dung lượng khởi tạo, `AUTOEXTEND` và giới hạn dung lượng.
+
+Các index bổ sung được khai báo trên một số cột khóa ngoại, tên khách hàng/nhân viên/hàng hóa và cặp `(NGAYMUA, MAKH)` của hóa đơn bán. Đây là các lựa chọn thiết kế hỗ trợ truy vấn; dự án chưa có benchmark hoặc số liệu chứng minh mức cải thiện hiệu năng. Xem [sql/schema/05_indexes.sql](sql/schema/05_indexes.sql).
+
+### Giao dịch và cập nhật đồng thời
+
+Phần thực hành tồn kho minh họa vấn đề **lost update** và cách sử dụng `SELECT ... FOR UPDATE` kết hợp `COMMIT` để kiểm soát truy cập cùng một dòng dữ liệu.
+
+Repository hiện có script của **session 2** từ bài gốc. Cần bổ sung và phối hợp session 1 để tái hiện đầy đủ kịch bản hai giao dịch; không chạy toàn bộ file như một bài kiểm thử tự động. Xem [hướng dẫn mô phỏng](examples/concurrency/README.md).
+
+### Tổ chức triển khai và kiểm tra
+
+Script được chia theo chức năng và thứ tự phụ thuộc: **khởi tạo cấu trúc → nạp dữ liệu → kiểm tra**. Mật khẩu schema được nhập khi chạy và không ghi cứng trong mã. Script cài đặt dừng khi gặp lỗi SQL hoặc lỗi hệ điều hành.
+
+Python được sử dụng cho công cụ kiểm tra tĩnh; script SQL kiểm tra trạng thái đối tượng và số bản ghi sau khi triển khai.
 
 ## Cấu trúc repository
 
 ```text
-sql/
-  install.sql          # Tạo tablespace, user, bảng, index, sequence, trigger
-  seed.sql             # Nạp dữ liệu từ file gốc
-  verify.sql           # Kiểm tra đối tượng INVALID và số bản ghi
-  setup/               # Tablespace và tài khoản
-  schema/              # Bảng, ràng buộc, quyền REFERENCES và index
-  triggers/            # Sequence và trigger sinh mã theo từng schema
-  data/                # Dữ liệu theo từng schema
-examples/concurrency/  # Mô phỏng cập nhật tồn kho, chạy thủ công
-docs/                  # Đối chiếu nguồn và số bản ghi dự kiến
-scripts/               # Kiểm tra tĩnh, không kết nối database
+Hygge-OracleDB/
+├── sql/
+│   ├── install.sql          # Khởi tạo cấu trúc và đối tượng database
+│   ├── seed.sql             # Nạp dữ liệu theo thứ tự phụ thuộc
+│   ├── verify.sql           # Kiểm tra trạng thái đối tượng và số bản ghi
+│   ├── setup/               # Tablespace, user và quyền
+│   ├── schema/              # Bảng, ràng buộc và index
+│   ├── triggers/            # Sequence và trigger theo schema
+│   └── data/                # Dữ liệu khởi tạo của bốn nhóm nghiệp vụ
+├── examples/concurrency/    # Thực hành cập nhật tồn kho đồng thời
+├── scripts/check_sql.py     # Kiểm tra tĩnh, không kết nối Oracle
+└── docs/                    # Đối chiếu mã nguồn và số bản ghi dự kiến
 ```
 
-| Schema | Chức năng | Số bảng |
-| --- | --- | ---: |
-| `USER_CORE` | Khách hàng, nhân viên, chi nhánh, hàng hóa, tồn kho | 9 |
-| `USER_BANHANG` | Kênh bán, hóa đơn bán và chi tiết | 3 |
-| `USER_NHAPHANG` | Nhà cung cấp, hóa đơn nhập và chi tiết | 3 |
-| `USER_GIAOHANG` | Đối tác giao hàng và phiếu vận đơn | 2 |
+## Cài đặt và chạy
 
-## Cách chạy
+### Điều kiện chuẩn bị
 
-Chuẩn bị Oracle Database (cú pháp hướng tới Oracle 19c), SQL*Plus hoặc SQL Developer ở chế độ **Run Script (F5)**. Database cần hỗ trợ tiếng Việt; cấu hình mã hóa client tương ứng với file UTF-8. Với SQL*Plus trên Windows, có thể đặt biến môi trường `NLS_LANG=.AL32UTF8` trước khi mở client.
+- Oracle Database với PDB thử nghiệm trống; cú pháp của dự án hướng tới Oracle 19c.
+- SQL*Plus hoặc SQL Developer ở chế độ **Run Script (F5)**.
+- Tài khoản quản trị, ví dụ `SYSTEM`, có quyền tạo tablespace, user, đối tượng liên schema, cấp quyền `REFERENCES` và đọc `DBA_OBJECTS`/`DBA_ERRORS`.
+- Thư mục datafile tồn tại trên **máy chủ Oracle** và tài khoản dịch vụ Oracle có quyền ghi.
+- Database và client hỗ trợ tiếng Việt. File SQL dùng UTF-8; với SQL*Plus trên Windows, có thể đặt `NLS_LANG=.AL32UTF8` trước khi mở client.
 
-Dùng tài khoản quản trị, ví dụ SYSTEM, kết nối trực tiếp vào **PDB thử nghiệm trống**. Tài khoản cần quyền tạo tablespace/user, tạo đối tượng trong các schema, cấp quyền REFERENCES và đọc DBA_OBJECTS/DBA_ERRORS. Thư mục datafile phải tồn tại trên máy chủ Oracle và tài khoản dịch vụ Oracle phải có quyền ghi.
+### Các bước thực hiện
 
-Từ thư mục gốc repository, mở SQL*Plus:
+Clone repository và chuyển vào thư mục dự án:
 
-```text
+```bash
+git clone https://github.com/pmhieu27/Hygge-OracleDB.git
+cd Hygge-OracleDB
 sqlplus /nolog
+```
+
+Trong SQL*Plus, kết nối trực tiếp vào PDB và chạy lần lượt:
+
+```sql
 CONNECT system@localhost:1521/TEN_DICH_VU_PDB
 @sql/install.sql
 @sql/seed.sql
 @sql/verify.sql
 ```
 
-Thay host, port và tên dịch vụ bằng cấu hình của bạn. SQL*Plus sẽ hỏi mật khẩu quản trị khi CONNECT; `install.sql` tiếp tục hỏi thư mục datafile và bốn mật khẩu schema. Ví dụ thư mục: `D:/app/oracle/oradata/NHOM1HYGGE` (không thêm dấu `/` cuối). Không nhập dấu nháy đơn hoặc `&` trong đường dẫn; mật khẩu nhập qua script không chứa dấu nháy kép hoặc `&`. Không ghi mật khẩu vào repository.
+Thay host, port và tên dịch vụ bằng cấu hình thực tế. Client hỏi mật khẩu quản trị khi kết nối. `install.sql` tiếp tục yêu cầu thư mục datafile và mật khẩu cho bốn schema.
 
-Chạy tuần tự **install → seed → verify**. Các đường dẫn `@@` bên trong script được tính theo thư mục của script. Có thể dùng đường dẫn tuyệt đối có dấu nháy kép nếu mở client ở thư mục khác, ví dụ `@"E:/h1eesu/Hygge OracleDB/sql/install.sql"`.
+Ví dụ thư mục datafile: `D:/app/oracle/oradata/NHOM1HYGGE`, không có dấu `/` cuối. Đường dẫn không chứa dấu nháy đơn hoặc `&`; mật khẩu nhập qua script không chứa dấu nháy kép hoặc `&`. Các đường dẫn `@@` bên trong script được tính theo thư mục của script.
 
-Các script dành cho lần cài đặt mới, không hỗ trợ chạy lặp trên dữ liệu đã tồn tại. DDL của Oracle tự commit; khi cài đặt dở dang, rollback không xóa được các đối tượng đã tạo. Script dừng khi gặp lỗi SQL/OS; cần kiểm tra lỗi và chuẩn bị lại môi trường thử nghiệm trước khi chạy lại. Không tự động xóa schema hay tablespace.
+**Lưu ý:** Bộ script dành cho lần cài đặt mới, không hỗ trợ chạy lặp trên dữ liệu đã tồn tại. DDL trong Oracle tự commit; rollback không xóa các đối tượng đã được tạo nếu quá trình cài đặt thất bại giữa chừng. Cần xử lý nguyên nhân và chuẩn bị lại môi trường thử nghiệm trước khi chạy lại.
 
-## Kiểm tra
+## Truy vấn minh họa
 
-Kiểm tra tĩnh bằng Python 3, không cần thư viện ngoài:
+Tra cứu tồn kho của từng mặt hàng theo chi nhánh, bằng tài khoản có quyền đọc các bảng tương ứng:
 
-```text
+```sql
+SELECT cn.MACHINHANH,
+       cn.TENCHINHANH,
+       hh.MAHANG,
+       hh.TENHANG,
+       ton.SOLUONGTONKHO
+FROM USER_CORE.HANG_CHINHANH ton
+JOIN USER_CORE.HANGHOA hh
+  ON hh.MAHANG = ton.MAHANG
+JOIN USER_CORE.CHINHANH cn
+  ON cn.MACHINHANH = ton.MACHINHANH
+ORDER BY cn.MACHINHANH, hh.MAHANG;
+```
+
+Truy vấn thể hiện cách bảng liên kết `HANG_CHINHANH` kết hợp danh mục hàng hóa và chi nhánh để cung cấp thông tin tồn kho.
+
+## Kiểm tra và trạng thái xác minh
+
+| Hình thức | Nội dung | Trạng thái |
+| --- | --- | --- |
+| Kiểm tra tĩnh | Đường dẫn include, số bảng/sequence/trigger, dấu kết thúc khối PL/SQL và số INSERT | Đã chạy thành công |
+| Đối chiếu nguồn | 285 lệnh INSERT và thứ tự dữ liệu so với file SQL ban đầu | Đã đối chiếu khi tổ chức lại repository |
+| Kiểm tra trên Oracle | Đối tượng `INVALID`, lỗi biên dịch và số bản ghi trên 17 bảng | Có script; chưa xác minh thực thi cho bản tổ chức lại |
+| Kiểm thử đồng thời và hiệu năng | Phối hợp hai session, execution plan và benchmark | Chưa hoàn thiện |
+
+Chạy kiểm tra tĩnh với Python 3, không cần thư viện ngoài:
+
+```bash
 python scripts/check_sql.py
 ```
 
-Sau khi cài đặt và nạp dữ liệu, `sql/verify.sql` kiểm tra đối tượng INVALID và số bản ghi của cả 17 bảng, dự kiến tổng 285 bản ghi. Đối chiếu chi tiết tại [docs/seed-counts.md](docs/seed-counts.md).
+Sau khi cài đặt và nạp dữ liệu, chạy `@sql/verify.sql`. Script báo lỗi nếu có đối tượng `INVALID` hoặc số bản ghi khác kỳ vọng; tổng dữ liệu dự kiến là **285 bản ghi**. Xem [số bản ghi theo từng bảng](docs/seed-counts.md).
 
-Kiểm tra tĩnh không thay thế chạy trên Oracle. Bản tổ chức lại chưa được kiểm thử thực thi trên một database Oracle trong phiên chuẩn bị repository.
+## Giới hạn và hướng phát triển
 
-## Tài liệu
+- **Quy tắc xóa dữ liệu:** rà soát các khóa ngoại `ON DELETE SET NULL` trên cột `NOT NULL` hoặc thuộc khóa chính để thống nhất hành vi theo nghiệp vụ.
+- **Phân quyền:** thay các quyền rộng của bài thực hành bằng các role và quyền tối thiểu theo từng tác vụ.
+- **Kiểm thử tích hợp:** xác minh toàn bộ luồng cài đặt trên Oracle, bổ sung kịch bản lỗi ràng buộc và hoàn thiện mô phỏng hai session.
+- **Hiệu năng:** đánh giá execution plan và đo truy vấn trên bộ dữ liệu lớn hơn trước khi điều chỉnh index.
+- **Mở rộng nghiệp vụ:** xây dựng procedure xử lý giao dịch bán/nhập hàng và cập nhật tồn kho trong cùng transaction; tích hợp API khi có tầng ứng dụng.
 
-- [Nguồn và các điều chỉnh](docs/source-map.md)
-- [Mô phỏng cập nhật đồng thời](examples/concurrency/README.md)
+Đây là các hạng mục dự kiến, chưa được triển khai trong phiên bản hiện tại.
 
-Dữ liệu trong `sql/data/` được giữ nguyên từ file cung cấp, bao gồm tên, thông tin liên hệ và CCCD. Đây là bộ dữ liệu đi kèm bài thực hành; repository không xác minh các giá trị này có phải dữ liệu giả lập hay không.
+## Nguồn và tài liệu
+
+Dự án được tổ chức lại từ file bài thực hành `Nhom1Hygge_Chay.sql`. Các thay đổi khi tách module và các giới hạn kế thừa được ghi trong [tài liệu đối chiếu nguồn](docs/source-map.md).
+
+Dữ liệu khởi tạo được giữ nguyên từ file cung cấp, gồm tên, thông tin liên hệ và CCCD; chưa xác minh đây hoàn toàn là dữ liệu giả lập. Khi mở rộng bộ dữ liệu demo, nên sử dụng dữ liệu tổng hợp hoặc đã ẩn danh.
