@@ -2,6 +2,9 @@
 from pathlib import Path
 import tempfile
 import unittest
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from project_config import ROOT, read_env
 from run_database import build_input, redact
@@ -33,7 +36,7 @@ class ConfigurationTests(unittest.TestCase):
                            PLSQL_SHIPPING_STATUS="Test's status")
         text = build_input(self.config, 'plsql-demo')
         self.assertIn("Test''s status", text)
-        self.assertIn('@sql/plsql/demo.sql', text)
+        self.assertIn('@examples/plsql_reports.sql', text)
         self.config['PLSQL_REPORT_DATE'] = '31-02-2000'
         with self.assertRaises(ValueError):
             build_input(self.config, 'plsql-demo')

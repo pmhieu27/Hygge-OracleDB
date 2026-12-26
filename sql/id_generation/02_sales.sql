@@ -1,5 +1,4 @@
--- File: sql/triggers/02_sales.sql
--- Purpose: Module: create sequences and row-level ID triggers.
+-- Nhiem vu: Tao sequence va trigger sinh ma cho schema SALES.
 
 -- ============================================================================
 -- SEQUENCE VA TRIGGER SINH MA

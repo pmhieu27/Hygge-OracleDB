@@ -1,18 +1,10 @@
-# Hướng dẫn file, cấu hình và kiểm tra
+# Cấu hình và trách nhiệm các file
 
-## 1. Bắt đầu từ đâu?
+Cấu hình môi trường được đặt trong `.env` ở thư mục gốc. File này không được Git theo dõi; `.env.example` là mẫu công khai. Không sửa SQL để thay hostname, mật khẩu hoặc đường dẫn datafile. Giới hạn quyền đọc `.env` vì file chứa mật khẩu dạng văn bản.
 
-Chỉnh **duy nhất `.env` ở thư mục gốc** để điền cấu hình máy chủ, tài khoản và mật khẩu. File này được Git bỏ qua; [.env.example](../.env.example) là mẫu công khai và để trống mật khẩu. Giữ quyền đọc `.env` cho tài khoản của bạn vì mật khẩu trong file là văn bản thuần.
+`ORACLE_SID` chỉ instance/CDB; `ORACLE_SERVICE_NAME` chỉ dịch vụ PDB chứa Hygge. Dùng các bộ chạy bên dưới để nạp cấu hình; mở trực tiếp file bằng SQL Developer không tự đọc `.env`.
 
-Nếu chưa có `.env`, sao chép `.env.example`. Nếu đã có, chỉnh trực tiếp và không ghi đè các giá trị đang sử dụng.
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Không cần chỉnh tên schema, tên bảng hoặc câu lệnh SQL để đổi thông tin kết nối. `ORACLE_SID` chỉ instance/CDB; `ORACLE_SERVICE_NAME` là dịch vụ PDB chứa bốn schema Hygge. Tablespace dùng chung hiện mang tên **TBS_CORE**, theo bản mã đã chỉnh.
-
-## 2. Các giá trị phải nhập trong .env
+## Cấu hình cần điền
 
 | Biến | Điền gì? | Khi nào bắt buộc? |
 | --- | --- | --- |
@@ -43,133 +35,118 @@ Chỉ điền nhóm tương ứng với thao tác cần chạy. Ví dụ nạp d
 
 File dùng `KEY=VALUE`, có thể bao giá trị bằng cặp nháy đơn hoặc kép. Không dùng comment cuối dòng, không khai triển biến hay thực thi câu lệnh. Mật khẩu cho SQL*Plus phải là ASCII và không chứa dấu nháy kép hoặc `&`; đường dẫn dùng ổ đĩa Windows tuyệt đối, chữ Latin không dấu, số, khoảng trắng, dấu chấm, `_` và `-`. Dung lượng dùng số nguyên dương kèm K/M/G. Điều kiện mật khẩu của profile Oracle vẫn được áp dụng khi thực thi.
 
-## 3. Luồng chạy từ .env
+## Điểm chạy chính
 
-### Khởi tạo và nạp dữ liệu
+| Lệnh | File được chạy | Tác động |
+| --- | --- | --- |
+| `python scripts/run_database.py install` | `sql/install.sql` | Tạo tablespace, user, bảng, index và bộ sinh mã |
+| `python scripts/run_database.py seed` | `sql/seed.sql` | Nạp dữ liệu mẫu và COMMIT |
+| `python scripts/run_database.py verify` | `sql/checks/verify_seed.sql` | Đọc trạng thái đối tượng và đếm dữ liệu mẫu |
+| `python scripts/run_database.py plsql` | `sql/install_plsql.sql` | Tạo routine, kiểm tra biên dịch rồi bật trigger nghiệp vụ |
+| `python scripts/run_database.py plsql-verify` | `sql/checks/verify_plsql.sql` | Kiểm tra VALID và hiển thị trạng thái trigger |
+| `python scripts/run_database.py plsql-demo` | `examples/plsql_reports.sql` | Gọi 10 nghiệp vụ chỉ đọc |
+| `python scripts/run_database.py plsql-test` | `tests/sql/plsql_smoke.sql` | Tạo dữ liệu TEST*, kiểm thử rồi rollback |
+| `python scripts/run_database.py preflight` | `backup/sql/preflight.sql` | Đọc thông tin instance bằng SYSDBA |
+| `python scripts/run_database.py configure-fra` | `backup/sql/configure_fra.sql` | Thay cấu hình FRA bằng SYSDBA |
 
-```powershell
-python scripts/run_database.py install --check-config
-python scripts/run_database.py install
-python scripts/run_database.py seed
-python scripts/run_database.py verify
-```
+Thêm `--check-config` để chỉ kiểm tra đầu vào và đường dẫn client, không kết nối Oracle. Thêm `--env-file` để chọn file cấu hình khác.
 
-`--check-config` chỉ kiểm tra giá trị và đường dẫn client; không kết nối database và không kiểm tra cú pháp SQL bằng Oracle. Mỗi lệnh thực thi mở SQL*Plus, nạp thông tin qua stdin, gọi đúng file SQL rồi thoát. Mật khẩu không nằm trong tham số tiến trình hoặc file SQL sinh ra; đầu ra được che các giá trị mật khẩu đã cấu hình.
+Với PDB mới, chạy **install → seed → verify → plsql → plsql-verify**. Nếu đã có cấu trúc và dữ liệu, chỉ cài/kiểm tra PL/SQL khi cần. Không nạp lại seed sau khi bật trigger tồn kho/COD. Các script cài đặt là DDL có auto-commit, không hỗ trợ rollback toàn bộ hoặc chạy lặp trên cấu trúc đã tồn tại.
 
-Chạy install trên PDB thử nghiệm mới, không chạy lại trên cấu trúc có sẵn. DDL tự commit; rollback không xóa được đối tượng đã tạo khi cài đặt lỗi. Sau khi sửa lỗi cần chuẩn bị môi trường phù hợp trước khi chạy lại. Nếu dùng SQL Developer để xem/chạy từng phần, vẫn phải kết nối đúng PDB; SQL Developer không tự đọc `.env`. Luồng có cấu hình tập trung là bộ chạy Python ở trên, không chạy `install.sql` trực tiếp bằng F5.
+## Module cấu trúc và dữ liệu
 
-### Kiểm tra instance và cấu hình FRA
+Các file trong bảng này được gọi bởi script điều phối, không chạy lẫn thứ tự.
 
-```powershell
-python scripts/run_database.py preflight
-python scripts/run_database.py configure-fra --check-config
-python scripts/run_database.py configure-fra
-```
+| File | Nhiệm vụ | Được gọi bởi |
+| --- | --- | --- |
+| `sql/setup/01_tablespaces.sql` | Tạo TBS_CORE, TBS_BANHANG, TBS_NHAPHANG, TBS_GIAOHANG, TBS_INDEX | install |
+| `sql/setup/02_users.sql` | Tạo 4 schema, mật khẩu, quota và grants | install |
+| `sql/schema/01_core.sql` | 9 bảng danh mục và tồn kho, cùng khóa/ràng buộc | install |
+| `sql/schema/02_sales.sql` | 3 bảng bán hàng và ràng buộc liên schema | install |
+| `sql/schema/03_purchasing.sql` | 3 bảng nhập hàng và ràng buộc liên schema | install |
+| `sql/schema/04_shipping.sql` | 2 bảng giao hàng và ràng buộc liên schema | install |
+| `sql/schema/05_indexes.sql` | 10 index bổ sung | install |
+| `sql/id_generation/01_core.sql` | 5 sequence và trigger sinh mã danh mục | install |
+| `sql/id_generation/02_sales.sql` | Sequence và trigger sinh mã hóa đơn bán | install |
+| `sql/id_generation/03_purchasing.sql` | 2 sequence và trigger sinh mã nhập hàng | install |
+| `sql/id_generation/04_shipping.sql` | 2 sequence và trigger sinh mã giao hàng | install |
+| `sql/data/01_core.sql` | Dữ liệu danh mục và tồn kho | seed |
+| `sql/data/02_sales.sql` | Dữ liệu bán hàng | seed |
+| `sql/data/03_purchasing.sql` | Dữ liệu nhập hàng | seed |
+| `sql/data/04_shipping.sql` | Dữ liệu giao hàng | seed |
 
-Hai action này dùng xác thực hệ điều hành `CONNECT / AS SYSDBA` trên máy chủ Oracle, theo `ORACLE_SID`; không dùng tài khoản quản trị PDB. `configure-fra` thay đổi cấu hình instance, yêu cầu SPFILE và thư mục tồn tại. Không tự dừng database hoặc tự bật ARCHIVELOG; thao tác đó cần thời gian bảo trì theo [hướng dẫn backup](backup-recovery.md).
+## Module PL/SQL
 
-### Backup và recovery
+| File | Nhiệm vụ |
+| --- | --- |
+| `sql/plsql/01_grants.sql` | Cấp quyền đối tượng trực tiếp để PL/SQL liên schema hoạt động |
+| `functions/doanhthungay.sql` | Tính doanh thu ngày của chi nhánh |
+| `functions/tongck.sql` | Tính tổng chiết khấu ngày |
+| `procedures/timkiem.sql` | Tra cứu vận đơn theo trạng thái |
+| `procedures/hangchay.sql` | Tìm mặt hàng bán nhiều nhất trong ngày |
+| `procedures/kiemhang.sql` | Liệt kê mặt hàng chạm ngưỡng tồn kho |
+| `procedures/sohang.sql` | Thống kê số lượng bán theo mặt hàng/ngày |
+| `procedures/ttdh.sql` | Tra cứu vận đơn theo số điện thoại khách |
+| `procedures/cuoingay.sql` | Đọc tồn kho hiện tại của chi nhánh |
+| `procedures/giao.sql` | Liệt kê vận đơn có hạn giao trong 24 giờ tới |
+| `procedures/giam.sql` | Liệt kê mặt hàng đang giảm giá |
+| `business_triggers/capnhat.sql` | Điều chỉnh tồn kho khi thay đổi chi tiết hóa đơn bán |
+| `business_triggers/upcod.sql` | Tính COD khi thêm phiếu vận đơn |
+
+Các đường dẫn `functions/`, `procedures/`, `business_triggers/` đều nằm trong `sql/plsql/`. `sql/install_plsql.sql` gọi các file này; ví dụ và kiểm thử được đặt ngoài thư mục nghiệp vụ. Xem [cách dùng PL/SQL](plsql.md) để biết tham số, công thức và điều kiện vận hành.
+
+Demo dùng thêm các biến `.env`: `PLSQL_BRANCH_ID`, `PLSQL_REPORT_DATE`, `PLSQL_STOCK_THRESHOLD`, `PLSQL_SHIPPING_STATUS`, `PLSQL_CUSTOMER_PHONE`. Ngày dùng DD-MM-YYYY; số điện thoại dùng 0000-000-000. Không cần các biến này khi chỉ cài module.
+
+## Backup và recovery
+
+| File | Nhiệm vụ | Điểm chạy |
+| --- | --- | --- |
+| `backup/run-backup.ps1` | Đọc cấu hình, gọi RMAN và ghi log | PowerShell với `-Mode` |
+| `backup/rman/configure.rman` | Thiết lập thiết bị, controlfile autobackup và recovery window | Mode configure |
+| `backup/rman/level0.rman` | Backup nền Level 0 kèm archivelog | Mode level0 |
+| `backup/rman/level1.rman` | Backup differential Level 1 kèm archivelog | Mode level1 |
+| `backup/rman/archivelog.rman` | Backup archived redo logs | Mode archivelog |
+| `backup/rman/verify.rman` | Liệt kê, báo obsolete và RESTORE VALIDATE | Mode verify |
+| `backup/recovery/restore_spfile.rman` | Phục hồi SPFILE khi cần | run_recovery.py spfile |
+| `backup/recovery/restore_database.rman` | Phục hồi controlfile, database và recover | run_recovery.py database |
+| `backup/recovery/restore_datafile.rman` | Offline/restore/recover/online một datafile nghiệp vụ | run_recovery.py datafile |
 
 ```powershell
 .\backup\run-backup.ps1 -Mode configure -CheckSyntax
-.\backup\run-backup.ps1 -Mode configure
-.\backup\run-backup.ps1 -Mode level0
-.\backup\run-backup.ps1 -Mode level1
-.\backup\run-backup.ps1 -Mode archivelog
-.\backup\run-backup.ps1 -Mode verify
-
-python scripts/run_recovery.py spfile
 python scripts/run_recovery.py database
-python scripts/run_recovery.py datafile
 ```
 
-Mỗi mode là một thao tác riêng. Các lệnh recovery mặc định **chỉ CHECKSYNTAX**; thêm `--execute` mới phục hồi database/datafile thật. Chỉ dùng khi đã xác minh đúng instance và đủ điều kiện trong hướng dẫn backup. `OPEN RESETLOGS` vẫn là bước thủ công sau recovery thành công, không được tự chạy.
+Hai lệnh trên chỉ kiểm tra cú pháp RMAN. Backup thực tế dùng mode tương ứng không có `-CheckSyntax`. Recovery chỉ thực thi khi thêm `--execute`. Cần đọc [quy trình phục hồi](backup-recovery.md) và chuẩn bị đúng instance trước khi thực thi.
 
-Bộ chạy Python nhận `--env-file`; bộ chạy PowerShell nhận `-EnvFile`. Python dùng file được chọn làm nguồn cấu hình. PowerShell giữ thứ tự ưu tiên **tham số trực tiếp → `.env` → biến môi trường tiến trình**; ưu tiên dùng `.env` trong vận hành để có một nơi quản lý cấu hình.
+## Công cụ phát triển và kiểm thử
 
-## 4. Nhiệm vụ các file
-
-| File / thư mục | Nhiệm vụ | Cách sử dụng |
-| --- | --- | --- |
-| `.env` / `.env.example` | Cấu hình riêng / mẫu cấu hình | Điền thông tin tại đây |
-| `scripts/run_database.py` | Đọc .env, kiểm tra đầu vào, chạy SQL*Plus | Điểm chạy install/seed/verify/preflight/FRA |
-| `scripts/project_config.py` | Parser .env và kiểm tra giá trị cho Python | Module nội bộ |
-| `scripts/read-env.ps1` | Parser .env cho PowerShell | Module nội bộ |
-| `sql/install.sql` | Điều phối khởi tạo theo thứ tự phụ thuộc | Được run_database.py gọi |
-| `sql/setup/01_tablespaces.sql` | Tạo 5 tablespace, cấu hình đường dẫn/dung lượng | Module install |
-| `sql/setup/02_users.sql` | Tạo 4 user, mật khẩu, quota và grants | Module install |
-| `sql/schema/01_core.sql` | 9 bảng danh mục, tồn kho và ràng buộc | Module install |
-| `sql/schema/02_sales.sql` | 3 bảng bán hàng và ràng buộc | Module install |
-| `sql/schema/03_purchasing.sql` | 3 bảng nhập hàng và ràng buộc | Module install |
-| `sql/schema/04_shipping.sql` | 2 bảng giao hàng và ràng buộc | Module install |
-| `sql/schema/05_indexes.sql` | 10 index bổ sung | Module install |
-| `sql/triggers/01_core.sql` | 5 sequence/trigger cho danh mục | Module install |
-| `sql/triggers/02_sales.sql` | 1 sequence/trigger cho hóa đơn bán | Module install |
-| `sql/triggers/03_purchasing.sql` | 2 sequence/trigger cho nhập hàng | Module install |
-| `sql/triggers/04_shipping.sql` | 2 sequence/trigger cho giao hàng | Module install |
-| `sql/seed.sql` | Điều phối nạp dữ liệu rồi COMMIT | Được run_database.py gọi |
-| `sql/data/01_core.sql` đến `04_shipping.sql` | 285 INSERT theo bốn nghiệp vụ | Module seed; giữ nguyên giá trị dữ liệu |
-| `sql/verify.sql` | Kiểm tra INVALID và số dòng kỳ vọng của 17 bảng | Chỉ so số dòng khi bộ seed chưa thay đổi |
-| `backup/sql/preflight.sql` | Đọc DBID, ARCHIVELOG, FRA và datafile | Action preflight |
-| `backup/sql/configure_fra.sql` | Đặt thư mục và dung lượng FRA từ .env | Action configure-fra |
-| `backup/run-backup.ps1` | Chạy RMAN và ghi log riêng | Điểm chạy backup |
-| `backup/rman/configure.rman` | Autobackup, recovery window, thiết bị | Mode configure |
-| `backup/rman/level0.rman`, `level1.rman` | Backup database Level 0/1 kèm archivelog | Mode tương ứng |
-| `backup/rman/archivelog.rman` | Backup archived redo logs | Mode archivelog |
-| `backup/rman/verify.rman` | LIST/REPORT và RESTORE VALIDATE | Mode verify |
-| `scripts/run_recovery.py` | Lấy thông số phục hồi từ .env; mặc định chỉ parse | Điểm kiểm tra/phục hồi RMAN |
-| `backup/recovery/restore_spfile.rman` | Khôi phục SPFILE trước khi phục hồi database khi cần | Module recovery spfile |
-| `backup/recovery/restore_database.rman` | Restore controlfile rồi database, recover | Module recovery database |
-| `backup/recovery/restore_datafile.rman` | Offline, restore, recover, online file nghiệp vụ | Module recovery datafile |
-| `examples/concurrency/session2.sql` | Thực hành lost update và khóa dòng | Chạy từng bước, không nằm trong install |
-| `scripts/format_sql.py` | Format SQL thống nhất, không đổi literal | Chạy khi chỉnh SQL |
-| `scripts/check_sql.py` | Kiểm tra cấu trúc SQL và định dạng | Kiểm tra tĩnh |
-| `scripts/test_config.py` | Kiểm thử cấu hình và bảo vệ mật khẩu | Không kết nối Oracle |
-
-## 5. Quy ước định dạng
-
-UTF-8, newline LF, thụt đầu dòng bằng **4 dấu cách**, không tab, không khoảng trắng cuối dòng. Keyword và identifier không được quote viết hoa; dữ liệu trong chuỗi và tên file giữ nguyên. Tên cột, kiểu dữ liệu và `NOT NULL` được căn thẳng cột trên cả 17 bảng. Kiểu số viết `NUMBER(12,2)`; danh sách cột dùng dấu phẩy kèm một dấu cách.
-
-Tiêu đề lớn dùng ba dòng với dấu `=`; phần nhỏ dùng một dòng gạch ngang:
-
-```sql
--- ============================================================================
--- TBS_BANHANG: BANG VA RANG BUOC NGHIEP VU BAN HANG
--- ============================================================================
-
--- ----------- HOADONBAN -----------
-CREATE TABLE USER_BANHANG.HOADONBAN (
-    MAHDB                   VARCHAR2(17)    NOT NULL,
-    NGAYMUA                 DATE,
-    DATHANHTOAN             NUMBER(12,2)
-);
-```
-
-Ví dụ trên chỉ minh họa định dạng, không phải toàn bộ bảng. SQL kết thúc bằng `;`; khối PL/SQL cần `/` trên dòng riêng. Không dùng ba dấu nháy kép làm comment SQL.
+| File | Nhiệm vụ |
+| --- | --- |
+| `scripts/run_database.py` | Điểm chạy SQL*Plus; xác thực .env, truyền đầu vào và che mật khẩu trong output |
+| `scripts/run_recovery.py` | Điểm chạy recovery RMAN, mặc định CHECKSYNTAX |
+| `scripts/project_config.py` | Hàm đọc/kiểm tra .env dùng chung cho Python |
+| `scripts/read-env.ps1` | Hàm đọc .env dùng bởi bộ chạy backup PowerShell |
+| `scripts/format_sql.py` | Chuẩn hóa định dạng hoặc kiểm tra bằng `--check` |
+| `scripts/check_sql.py` | Kiểm tra cấu trúc, định dạng, include và phát hiện SQL không được gọi |
+| `tests/test_config.py` | Kiểm thử đầu vào, escape, mật khẩu và lựa chọn action |
+| `tests/sql/plsql_smoke.sql` | Kiểm thử nghiệp vụ trên Oracle, tự rollback fixture |
+| `.editorconfig` | Quy tắc dấu cách, encoding và newline cho editor |
+| `.gitattributes` | Quy tắc newline khi lưu vào Git |
+| `.gitignore` | Bỏ qua cấu hình riêng và file dữ liệu/backup/log |
 
 ```powershell
-python scripts/format_sql.py
 python scripts/format_sql.py --check
 python scripts/check_sql.py
-python scripts/test_config.py
+python -m unittest discover -s tests -v
 ```
 
-## 6. Phạm vi kiểm tra
+SQL dùng UTF-8, LF, 4 dấu cách; tên cột và kiểu dữ liệu căn thẳng. Tiêu đề lớn dùng khung `=`, phần nhỏ dùng gạch ngang. Comment đầu file chỉ mô tả nhiệm vụ. `.env` không được in ra hoặc đưa vào Git.
 
-Kiểm tra tĩnh xác nhận định dạng, đường dẫn include, ngoặc/chuỗi, số lượng đối tượng, tên bảng/cột tham chiếu, tablespace và 285 INSERT so với các kỳ vọng trong `sql/verify.sql`. Đối chiếu token trước/sau format bảo vệ logic hiện có. Các kiểm tra này **không thay thế compiler Oracle**.
+## Điều kiện và giới hạn
 
-RMAN có chế độ CHECKSYNTAX không kết nối target. SQL/PLSQL cần schema và quyền thực tế để biên dịch đầy đủ trên Oracle; chưa chạy DDL, seed, backup hay restore trên database trong đợt chỉnh sửa này. Các trường mật khẩu/dịch vụ còn trống phải được điền trước khi kiểm thử tích hợp.
-
-Kết quả đợt kiểm tra: 21 file SQL đúng quy ước; 17 bảng, 10 sequence, 10 trigger và 285 INSERT; 7 kiểm thử cấu hình đạt; 8 file RMAN qua CHECKSYNTAX trên RMAN 19.3. SQL*Plus đã được thử truyền DEFINE bằng dữ liệu giả khi chưa kết nối database.
-
-## 7. Module PL/SQL nghiệp vụ
-
-Module được cài riêng sau seed bằng `python scripts/run_database.py plsql`. Xem [danh sách function/procedure/trigger, đầu vào và kiểm thử](plsql.md).
-
-- `sql/install_plsql.sql`: cấp quyền, tạo đối tượng, kiểm tra compilation rồi bật trigger.
-- `sql/plsql/functions/`: DOANHTHUNGAY và TONGCK.
-- `sql/plsql/procedures/`: 8 nghiệp vụ báo cáo/tra cứu.
-- `sql/plsql/business_triggers/`: CAPNHAT và UPCOD.
-- `sql/plsql/verify.sql`, `demo.sql`, `smoke_test.sql`: kiểm tra runtime, ví dụ chỉ đọc và kiểm thử có rollback.
-
-Các biến `PLSQL_BRANCH_ID`, `PLSQL_REPORT_DATE`, `PLSQL_STOCK_THRESHOLD`, `PLSQL_SHIPPING_STATUS`, `PLSQL_CUSTOMER_PHONE` trong `.env` chỉ bắt buộc cho action `plsql-demo`; cài module không cần những biến này. Các số lượng và kết quả kiểm tra ở mục 6 mô tả đợt format trước khi thêm module; kiểm tra hiện tại tính thêm 2 function, 8 procedure và 2 trigger nghiệp vụ.
+- Kiểm tra `verify` đếm dữ liệu theo bộ seed, không áp dụng số dòng đó cho database đã phát sinh giao dịch.
+- `plsql-verify` kiểm tra biên dịch và hiển thị trạng thái trigger; `plsql-test` còn yêu cầu cả hai trigger nghiệp vụ đã ENABLED.
+- Một số khóa ngoại có ON DELETE SET NULL trên cột NOT NULL hoặc thuộc khóa chính: xóa bản ghi cha đang được dùng có thể thất bại. Cần thống nhất quy tắc xóa trước khi thay đổi nghiệp vụ.
+- Quyền CONNECT/RESOURCE WITH ADMIN OPTION phù hợp phạm vi thực hành hiện tại; chưa triển khai mô hình phân quyền tối thiểu cho môi trường vận hành.
+- Trigger tồn kho suy ra chi nhánh từ nhân viên trên hóa đơn; COD chỉ tự tính khi INSERT phiếu. Các giới hạn chi tiết nằm trong tài liệu PL/SQL.
+- Kiểm tra tĩnh không biên dịch SQL/PLSQL bằng Oracle. Chưa chạy DDL, smoke test hoặc phục hồi trên database thực tế trong đợt dọn cấu trúc này.

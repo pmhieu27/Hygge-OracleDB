@@ -1,5 +1,4 @@
--- File: sql/schema/03_purchasing.sql
--- Purpose: Module: create three purchasing tables, references and constraints.
+-- Nhiem vu: Tao 3 bang nhap hang va cac rang buoc.
 
 -- ============================================================================
 -- TBS_NHAPHANG: BANG VA RANG BUOC NGHIEP VU NHAP HANG

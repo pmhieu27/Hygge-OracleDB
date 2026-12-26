@@ -1,5 +1,4 @@
--- File: sql/triggers/04_shipping.sql
--- Purpose: Module: create sequences and row-level ID triggers.
+-- Nhiem vu: Tao sequence va trigger sinh ma cho schema SHIPPING.
 
 -- ============================================================================
 -- SEQUENCE VA TRIGGER SINH MA: 04_SHIPPING

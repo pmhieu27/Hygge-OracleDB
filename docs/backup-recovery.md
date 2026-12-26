@@ -1,6 +1,8 @@
+# Sao lưu và phục hồi
+
 ## 1. Phạm vi và lịch sao lưu
 
-| Loại                             | Lịch trong báo cáo                       | Mục đích                                                | Script                                            |
+| Loại                             | Lịch mặc định                       | Mục đích                                                | Script                                            |
 | -------------------------------- | ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- |
 | Incremental Level 0              | Chủ nhật hằng tuần                       | Bản nền cho chuỗi incremental                           | [level0.rman](../backup/rman/level0.rman)         |
 | Incremental Level 1 differential | Thứ Hai–Thứ Bảy                          | Các block thay đổi từ lần Level 0 hoặc Level 1 gần nhất | [level1.rman](../backup/rman/level1.rman)         |
@@ -42,7 +44,7 @@ ARCHIVE LOG LIST;
 
 Kiểm tra lại trạng thái PDB sau khi mở CDB. Nếu cần mở PDB Hygge, dùng tên PDB thực tế. Không gọi các lệnh bảo trì này từ job backup định kỳ.
 
-Báo cáo dùng Fast Recovery Area 10 GB. Đặt `ORACLE_FRA_DIRECTORY` và `ORACLE_FRA_SIZE` trong `.env`, điều chỉnh theo tốc độ phát sinh redo và thời gian giữ bản sao. Sau khi thư mục đã tồn tại:
+Dung lượng Fast Recovery Area mặc định là 10 GB. Đặt `ORACLE_FRA_DIRECTORY` và `ORACLE_FRA_SIZE` trong `.env`, điều chỉnh theo tốc độ phát sinh redo và thời gian giữ bản sao. Sau khi thư mục đã tồn tại:
 
 ```powershell
 python scripts/run_database.py configure-fra --check-config
@@ -53,7 +55,7 @@ python scripts/run_database.py configure-fra
 
 ## 3. Cấu hình và chạy backup
 
-Có thể cấu hình `ORACLE_HOME`, `ORACLE_SID`, `BACKUP_DIRECTORY` và `RMAN_RETENTION_DAYS` trong `.env` theo [hướng dẫn cấu hình](project-guide.md). Wrapper tự đọc file này; các tham số truyền trực tiếp sẽ ghi đè giá trị tương ứng. Ví dụ khi đã điền `.env`, dùng `.\backup\run-backup.ps1 -Mode configure`. Mặc định giữ recovery window 7 ngày như báo cáo; thay giá trị cần chạy lại mode `configure` để áp dụng.
+Có thể cấu hình `ORACLE_HOME`, `ORACLE_SID`, `BACKUP_DIRECTORY` và `RMAN_RETENTION_DAYS` trong `.env` theo [hướng dẫn cấu hình](project-guide.md). Wrapper tự đọc file này; các tham số truyền trực tiếp sẽ ghi đè giá trị tương ứng. Ví dụ khi đã điền `.env`, dùng `.\backup\run-backup.ps1 -Mode configure`. Mặc định giữ recovery window 7 ngày; thay giá trị cần chạy lại mode `configure` để áp dụng.
 
 Từ thư mục gốc repository, chạy cấu hình RMAN một lần:
 
@@ -109,7 +111,7 @@ Sau khi có backup, chạy:
 
 [verify.rman](../backup/rman/verify.rman) liệt kê backup, báo cáo bản obsolete và đọc bản sao bằng `RESTORE ... VALIDATE`. Đây không phải một lần khôi phục thực tế; vẫn cần diễn tập restore trên môi trường cách ly.
 
-Bản gốc có `DELETE INPUT` và `DELETE NOPROMPT`. Các job mới giữ lại archivelog và backup để việc dọn dẹp được thực hiện riêng sau khi kiểm tra chuỗi phục hồi. Vì vậy cần theo dõi dung lượng thường xuyên. Có thể xem xét thủ công trong RMAN:
+Các job giữ lại archivelog và backup; dọn dẹp được thực hiện riêng sau khi kiểm tra chuỗi phục hồi. Vì vậy cần theo dõi dung lượng thường xuyên. Có thể xem xét thủ công trong RMAN:
 
 ```text
 CROSSCHECK BACKUP;
@@ -160,7 +162,7 @@ Nếu thiếu redo và recovery báo lỗi, dừng để xác định điểm kh
 
 ### 5.2. Mất datafile bán hàng
 
-Tên tablespace trong mã hiện tại là **`TBS_BANHANG`**, bảng hóa đơn là **`USER_BANHANG.HOADONBAN`**. Không dùng tên `BANHANG_TBS01.DBF` hoặc `USER_CORE.HOADONBAN` trong ví dụ của báo cáo.
+Tên tablespace trong mã hiện tại là **`TBS_BANHANG`**, bảng hóa đơn là **`USER_BANHANG.HOADONBAN`**.
 
 Lấy `FILE_ID`, `CON_ID`, `FILE_NAME` từ kết quả preflight tại CDB root; xác định file thuộc đúng PDB và tablespace. Điền số datafile tuyệt đối vào `RECOVERY_DATAFILE_ID` trong `.env`, không dùng `RELATIVE_FNO`.
 
@@ -205,25 +207,8 @@ ADD CONSTRAINT FK_HOADONBAN_KHACHHANG FOREIGN KEY (MAKH)
 REFERENCES USER_CORE.KHACHHANG(MAKH) ON DELETE SET NULL;
 ```
 
-Kiểm tra dữ liệu mồ côi nếu ADD constraint thất bại, quyền truy cập, index, trigger sinh mã và trạng thái sequence trước khi tiếp tục nghiệp vụ. `sql/verify.sql` chỉ phù hợp kiểm tra số dòng của bộ seed chưa thay đổi, không phải tiêu chí số dòng cho database đã phát sinh giao dịch.
+Kiểm tra dữ liệu mồ côi nếu ADD constraint thất bại, quyền truy cập, index, trigger sinh mã và trạng thái sequence trước khi tiếp tục nghiệp vụ. `sql/checks/verify_seed.sql` chỉ phù hợp kiểm tra số dòng của bộ seed chưa thay đổi, không phải tiêu chí số dòng cho database đã phát sinh giao dịch.
 
-## 6. Điều chỉnh so với báo cáo
+## 6. Phạm vi kiểm tra
 
-- Tách `CONFIGURE` ra file riêng, ngoài `RUN`; thay SID, DBID và đường dẫn cố định bằng tham số hoặc giá trị minh họa.
-- Làm rõ Level 1 mặc định là **differential**: có thể cần chuỗi Level 1 trung gian. Chỉ Level 1 **cumulative** mới tính từ Level 0 gần nhất; mẫu không dùng CUMULATIVE.
-- Dùng `PLUS ARCHIVELOG` cho job database; bỏ thao tác tự xóa khỏi lịch backup mặc định.
-- Dùng PowerShell thay các file BAT phụ thuộc định dạng `%date%`, đồng thời ghi log riêng và kiểm tra mã thoát.
-- Thống nhất tên đối tượng với mã SQL, bổ sung OFFLINE trước restore datafile và bước khôi phục SPFILE khi cần.
-- Tách `OPEN RESETLOGS` thành bước thủ công sau recovery; bổ sung kiểm tra khóa ngoại sau Flashback Drop.
-
-## 7. Trạng thái và tài liệu đối chiếu
-
-Cả 8 file RMAN đã vượt qua `CHECKSYNTAX` bằng RMAN 19.3 trên máy; các tham số được thay bằng giá trị kiểm tra trước khi parse. Wrapper PowerShell cũng đã chạy ở chế độ kiểm tra với đường dẫn chứa khoảng trắng. Chế độ này không kết nối target; câu SQL bên trong lệnh RMAN chưa được xác minh thực thi.
-
-Các script được chuẩn bị từ báo cáo và đối chiếu tài liệu Oracle. Kiểm tra cú pháp không xác minh quyền truy cập, kết nối, dung lượng, tính đầy đủ của backup hoặc khả năng phục hồi thực tế. Chưa thực thi backup, restore hoặc tạo lịch Task Scheduler trong phiên bổ sung repository.
-
-- [Oracle 19c — Backing Up the Database](https://docs.oracle.com/en/database/oracle/oracle-database/19/bradv/backing-up-database.html): Level 0/1 và backup kèm archivelog.
-- [Oracle 19c — RMAN client](https://docs.oracle.com/en/database/oracle/oracle-database/19/bradv/starting-interacting-with-rman-client.html): command file, tham số và CHECKSYNTAX.
-- [Oracle 19c — Validating Database Files and Backups](https://docs.oracle.com/en/database/oracle/oracle-database/19/bradv/validating-database-files-backups.html): kiểm tra bản sao bằng RESTORE VALIDATE.
-- [Oracle 19c — RESTORE](https://docs.oracle.com/en/database/oracle/oracle-database/19/rcmrf/RESTORE.html): controlfile/SPFILE và điều kiện recovery.
-- [Oracle 19c — FLASHBACK TABLE](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FLASHBACK-TABLE.html): recycle bin và giới hạn referential constraints.
+Các file RMAN đã qua CHECKSYNTAX trên RMAN 19.3. Kiểm tra cú pháp không xác minh quyền truy cập, dung lượng, tính đầy đủ của backup hoặc khả năng phục hồi thực tế. Cần chạy backup, RESTORE VALIDATE và diễn tập khôi phục trên môi trường thử nghiệm trước khi vận hành.

@@ -1,5 +1,4 @@
--- File: sql/schema/05_indexes.sql
--- Purpose: Module: create ten additional indexes in the owning schemas.
+-- Nhiem vu: Tao 10 index bo sung cho cac bang nghiep vu.
 
 -- ============================================================================
 -- INDEX: HO TRO TRA CUU VA QUAN HE GIUA CAC BANG

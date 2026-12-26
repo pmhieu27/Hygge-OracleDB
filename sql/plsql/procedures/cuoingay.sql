@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/cuoingay.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Liet ke ton kho hien tai cua chi nhanh.
 
 -- ============================================================================
 -- TON KHO HIEN TAI CUA CHI NHANH

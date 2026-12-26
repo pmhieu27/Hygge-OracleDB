@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/sohang.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Thong ke so luong ban theo mat hang trong ngay.
 
 -- ============================================================================
 -- SO LUONG BAN TRONG NGAY, BAO GOM MAT HANG CHUA BAN

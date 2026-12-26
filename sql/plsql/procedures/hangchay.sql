@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/hangchay.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Tim mat hang ban nhieu nhat trong ngay.
 
 -- ============================================================================
 -- MAT HANG BAN CHAY NHAT TRONG NGAY

@@ -1,5 +1,4 @@
--- File: sql/triggers/01_core.sql
--- Purpose: Module: create sequences and row-level ID triggers.
+-- Nhiem vu: Tao sequence va trigger sinh ma cho schema CORE.
 
 -- ============================================================================
 -- SEQUENCE VA TRIGGER SINH MA: 01_CORE

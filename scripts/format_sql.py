@@ -88,7 +88,7 @@ def format_sql(path, text):
                 block = False
                 inside_index = False
         text = '\n'.join(result)
-    if path.parent.name in ('triggers', 'setup'):
+    if path.parent.name in ('id_generation', 'setup'):
         text = re.sub(r'^(INCREMENT BY|START WITH|NOMAXVALUE|NOCACHE|NOCYCLE|DEFAULT TABLESPACE|TEMPORARY TABLESPACE|QUOTA)(.*)$', r'    \1\2', text, flags=re.M)
     # One blank line between consecutive INSERT statements for readability.
     text = re.sub(r';\n(?=INSERT INTO)', ';\n\n', text)
@@ -100,7 +100,7 @@ def main():
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     changed = []
-    paths = sorted(p for folder in ('sql', 'backup/sql', 'examples') for p in (ROOT / folder).rglob('*.sql'))
+    paths = sorted(p for folder in ('sql', 'backup/sql', 'examples', 'tests/sql') for p in (ROOT / folder).rglob('*.sql'))
     for path in paths:
         old = path.read_text(encoding='utf-8')
         new = format_sql(path, old)

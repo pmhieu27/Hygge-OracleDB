@@ -1,5 +1,4 @@
--- File: sql/schema/01_core.sql
--- Purpose: Module: create nine shared business tables and their constraints.
+-- Nhiem vu: Tao 9 bang danh muc va ton kho cung cac rang buoc.
 
 -- ============================================================================
 -- TBS_CORE: BANG VA RANG BUOC DANH MUC DUNG CHUNG

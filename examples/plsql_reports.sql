@@ -1,5 +1,4 @@
--- File: sql/plsql/demo.sql
--- Purpose: read-only demonstrations; parameters supplied from .env by run_database.py.
+-- Nhiem vu: Goi 10 nghiep vu chi doc voi tham so demo tu .env.
 
 -- ============================================================================
 -- VI DU GOI 10 NGHIEP VU PL/SQL

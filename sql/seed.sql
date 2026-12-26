@@ -1,5 +1,4 @@
--- File: sql/seed.sql
--- Purpose: Entry point: insert the sample data in dependency order, then commit.
+-- Nhiem vu: Nap du lieu mau theo thu tu phu thuoc va commit khi hoan tat.
 
 -- ============================================================================
 -- DU LIEU MAU: NAP THEO THU TU PHU THUOC
@@ -35,4 +34,4 @@ END;
 @@data/03_purchasing.sql
 @@data/04_shipping.sql
 COMMIT;
-PROMPT Da nap du lieu. Kiem tra bang @sql/verify.sql.
+PROMPT Da nap du lieu. Kiem tra bang @sql/checks/verify_seed.sql.

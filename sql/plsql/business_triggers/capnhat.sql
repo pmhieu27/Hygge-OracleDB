@@ -1,5 +1,4 @@
--- File: sql/plsql/business_triggers/capnhat.sql
--- Source: report 4.2.2.1; handles quantity, product and invoice changes.
+-- Nhiem vu: Dieu chinh ton kho khi them, sua, xoa chi tiet hoa don ban.
 
 -- ============================================================================
 -- CAPNHAT: DIEU CHINH TON KHO TRONG CUNG GIAO DICH BAN HANG

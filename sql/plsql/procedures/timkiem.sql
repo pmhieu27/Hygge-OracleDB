@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/timkiem.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Tra cuu van don theo chi nhanh va trang thai.
 
 -- ============================================================================
 -- TIM VAN DON THEO CHI NHANH VA TRANG THAI

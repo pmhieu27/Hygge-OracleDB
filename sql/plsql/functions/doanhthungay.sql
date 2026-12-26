@@ -1,5 +1,4 @@
--- File: sql/plsql/functions/doanhthungay.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Tinh doanh thu theo ngay va chi nhanh.
 
 -- ============================================================================
 -- DOANH THU THEO NGAY VA CHI NHANH

@@ -1,5 +1,4 @@
--- File: sql/data/03_purchasing.sql
--- Purpose: Module: insert original sample data; called by sql/seed.sql.
+-- Nhiem vu: Nap du lieu mau cho nhom PURCHASING.
 
 -- ============================================================================
 -- DU LIEU MAU: 03_PURCHASING

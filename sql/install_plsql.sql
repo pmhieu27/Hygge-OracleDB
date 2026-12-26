@@ -1,5 +1,4 @@
--- File: sql/install_plsql.sql
--- Purpose: install report routines and business triggers AFTER the seed phase.
+-- Nhiem vu: Cai dat ham, thu tuc va trigger nghiep vu sau khi nap du lieu.
 
 -- ============================================================================
 -- CAI DAT PL/SQL: BAO CAO VA TU DONG HOA NGHIEP VU
@@ -28,7 +27,7 @@ WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
 @@plsql/business_triggers/upcod.sql
 
 -- Do not enable triggers until every added unit has compiled successfully.
-@@plsql/verify.sql
+@@checks/verify_plsql.sql
 ALTER TRIGGER USER_BANHANG.CAPNHAT ENABLE;
 ALTER TRIGGER USER_GIAOHANG.UPCOD ENABLE;
 

@@ -1,5 +1,4 @@
--- File: sql/data/04_shipping.sql
--- Purpose: Module: insert original sample data; called by sql/seed.sql.
+-- Nhiem vu: Nap du lieu mau cho nhom SHIPPING.
 
 -- ============================================================================
 -- DU LIEU MAU: 04_SHIPPING

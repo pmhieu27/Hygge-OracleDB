@@ -1,5 +1,4 @@
--- File: sql/triggers/03_purchasing.sql
--- Purpose: Module: create sequences and row-level ID triggers.
+-- Nhiem vu: Tao sequence va trigger sinh ma cho schema PURCHASING.
 
 -- ============================================================================
 -- SEQUENCE VA TRIGGER SINH MA: 03_PURCHASING

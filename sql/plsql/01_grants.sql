@@ -1,5 +1,4 @@
--- File: sql/plsql/01_grants.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Cap quyen truc tiep de bien dich va thuc thi PL/SQL lien schema.
 
 -- ============================================================================
 -- QUYEN TRUC TIEP CHO PL/SQL LIEN SCHEMA

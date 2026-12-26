@@ -1,5 +1,4 @@
--- File: sql/data/02_sales.sql
--- Purpose: Module: insert original sample data; called by sql/seed.sql.
+-- Nhiem vu: Nap du lieu mau cho nhom SALES.
 
 -- ============================================================================
 -- DU LIEU MAU: 02_SALES

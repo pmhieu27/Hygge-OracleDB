@@ -1,5 +1,5 @@
--- File: sql/plsql/smoke_test.sql
--- Purpose: integration tests with isolated TEST* identifiers and rollback.
+-- Nhiem vu: Kiem thu nghiep vu bang du lieu TEST va rollback sau khi chay.
+
 -- Run only in a test PDB after installing PL/SQL; no DDL/COMMIT in this script.
 
 -- ============================================================================
@@ -11,7 +11,7 @@ SET SERVEROUTPUT ON
 SET SQLBLANKLINES ON
 WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
 
-@@verify.sql
+@@../../sql/checks/verify_plsql.sql
 
 DECLARE
     V_ACTUAL NUMBER;

@@ -1,6 +1,6 @@
 # PL/SQL nghiệp vụ
 
-Module chuyển **mục 4.2.1 và 4.2.2** của báo cáo *Quản lý siêu thị (1).docx* thành 2 function, 8 procedure và 2 trigger phù hợp với schema hiện tại. Mỗi đối tượng có một file riêng, giữ tên nghiệp vụ trong báo cáo để thuận tiện đối chiếu.
+Module gồm 2 function, 8 procedure và 2 trigger nghiệp vụ. Mỗi đối tượng có một file riêng, chia theo chức năng tính toán, báo cáo và tự động hóa giao dịch.
 
 ## Cài đặt và chạy
 
@@ -53,7 +53,7 @@ Ngày nhập theo **DD-MM-YYYY**, kiểm tra định dạng bằng `FXDD-MM-YYYY
 
 UPDATE tồn kho có điều kiện và thực hiện trong cùng transaction với câu DML gốc; lỗi trigger làm câu DML thất bại. Trigger không COMMIT. Nhiều giao dịch cập nhật nhiều mặt hàng theo thứ tự ngược nhau vẫn có thể gặp deadlock; bên gọi phải xử lý lỗi giao dịch phù hợp.
 
-Chi nhánh được suy ra từ **nhân viên hiện tại trên hóa đơn**, theo mô hình gốc. Không đổi chi nhánh nhân viên hoặc nhân viên của hóa đơn có giao dịch tồn kho mà chưa đối soát; mô hình chưa lưu chi nhánh bán cố định trên hóa đơn. Trigger cũng chưa xử lý nhập kho, hủy nghiệp vụ ở cấp hóa đơn hoặc sổ lịch sử tồn kho.
+Chi nhánh được suy ra từ **nhân viên hiện tại trên hóa đơn**, theo mô hình hiện tại. Không đổi chi nhánh nhân viên hoặc nhân viên của hóa đơn có giao dịch tồn kho mà chưa đối soát; mô hình chưa lưu chi nhánh bán cố định trên hóa đơn. Trigger cũng chưa xử lý nhập kho, hủy nghiệp vụ ở cấp hóa đơn hoặc sổ lịch sử tồn kho.
 
 ### USER_GIAOHANG.UPCOD
 
@@ -99,23 +99,12 @@ Không cấp EXECUTE cho PUBLIC. Quyền đọc/ghi liên schema phục vụ com
 ```powershell
 python scripts/format_sql.py --check
 python scripts/check_sql.py
-python scripts/test_config.py
+python -m unittest discover -s tests -v
 
 # Trên PDB thử nghiệm đã cài module:
 python scripts/run_database.py plsql-test
 ```
 
-[smoke_test.sql](../sql/plsql/smoke_test.sql) tạo dữ liệu có mã `TEST*`, gọi đủ 10 routine và kiểm tra doanh thu, chiết khấu, COD, giá trị NULL, chuyển tồn kho và lỗi thiếu hàng. Script rollback dữ liệu thử khi thành công hoặc khi lỗi, không có DDL/COMMIT. Nếu mã TEST* đã tồn tại, INSERT thất bại và script rollback phần việc của nó. Chỉ chạy trên môi trường thử nghiệm; bộ test này không phải kiểm thử nhiều session đồng thời.
+[plsql_smoke.sql](../tests/sql/plsql_smoke.sql) tạo dữ liệu có mã `TEST*`, gọi đủ 10 routine và kiểm tra doanh thu, chiết khấu, COD, giá trị NULL, chuyển tồn kho và lỗi thiếu hàng. Script rollback dữ liệu thử khi thành công hoặc khi lỗi, không có DDL/COMMIT. Nếu mã TEST* đã tồn tại, INSERT thất bại và script rollback phần việc của nó. Chỉ chạy trên môi trường thử nghiệm; bộ test này không phải kiểm thử nhiều session đồng thời.
 
 **Trạng thái:** đã kiểm tra tĩnh cấu trúc và định dạng, tham chiếu `%TYPE`, đường dẫn include và kiểm thử Python cho đầu vào. Chưa biên dịch hoặc chạy smoke test trên Oracle trong phiên bổ sung module. `plsql-verify` là bước xác minh runtime, không dựa vào việc CREATE chỉ in thông báo thành công.
-
-## Các điều chỉnh so với báo cáo
-
-- Đổi `HangChinhanh` thành `HANG_CHINHANH`, `MaPVD` thành `MAVANDON` và `%TYPE` của `GIAM` sang cột `MACHINHANH` có thật.
-- Gắn schema cho routine/trigger; bổ sung grants trực tiếp và dấu `/` sau mỗi khối.
-- Bổ sung bộ lọc ngày bị thiếu trong SOHANG; xử lý phần giờ và NULL trong phép tính.
-- GIAO được định nghĩa rõ là **24 giờ tới**, không dùng phép so sánh DATE bằng đúng CURRENT_DATE và không bao gồm đơn đã quá hạn.
-- Sửa tỷ lệ phần trăm COD, làm tròn tiền và chặn COD âm.
-- Mở rộng CAPNHAT cho thay đổi mã hàng/mã hóa đơn và kiểm tra tồn kho; không tự sửa dữ liệu lịch sử.
-
-Tham khảo kỹ thuật: [Oracle 19c CREATE TRIGGER](https://docs.oracle.com/en/database/oracle/oracle-database/19/lnpls/CREATE-TRIGGER-statement.html) và [AUTHID / quyền của routine](https://docs.oracle.com/en/database/oracle/oracle-database/19/lnpls/invokers-rights-and-definers-rights-authid-property.html).

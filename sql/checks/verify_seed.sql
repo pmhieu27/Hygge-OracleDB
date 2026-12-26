@@ -1,5 +1,4 @@
--- File: sql/verify.sql
--- Purpose: Entry point: check invalid objects and expected row counts for the unchanged seed dataset.
+-- Nhiem vu: Kiem tra doi tuong INVALID va so ban ghi cua bo du lieu mau.
 
 -- ============================================================================
 -- KIEM TRA: DOI TUONG VA SO BAN GHI

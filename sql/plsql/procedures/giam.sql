@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/giam.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Liet ke mat hang dang giam gia tai chi nhanh.
 
 -- ============================================================================
 -- MAT HANG DANG GIAM GIA TAI CHI NHANH

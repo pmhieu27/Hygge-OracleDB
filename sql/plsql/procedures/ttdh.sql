@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/ttdh.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Tra cuu van don theo so dien thoai khach hang.
 
 -- ============================================================================
 -- TRA CUU VAN DON THEO SO DIEN THOAI

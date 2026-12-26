@@ -1,5 +1,4 @@
--- File: backup/sql/preflight.sql
--- Purpose: Read-only instance inventory; invoked by run_database.py preflight.
+-- Nhiem vu: Doc thong tin instance, DBID, ARCHIVELOG, FRA va datafile.
 
 -- ============================================================================
 -- KIEM TRA INSTANCE: THONG TIN CHUAN BI BACKUP VA RECOVERY

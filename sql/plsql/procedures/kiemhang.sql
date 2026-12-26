@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/kiemhang.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Liet ke hang can nhap theo nguong ton kho.
 
 -- ============================================================================
 -- HANG CAN NHAP THEO NGUONG TON KHO

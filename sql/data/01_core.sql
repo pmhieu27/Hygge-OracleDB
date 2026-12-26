@@ -1,5 +1,4 @@
--- File: sql/data/01_core.sql
--- Purpose: Module: insert original sample data; called by sql/seed.sql.
+-- Nhiem vu: Nap du lieu mau cho nhom CORE.
 
 -- ============================================================================
 -- DU LIEU MAU: 01_CORE

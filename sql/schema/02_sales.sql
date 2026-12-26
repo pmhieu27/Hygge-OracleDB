@@ -1,5 +1,4 @@
--- File: sql/schema/02_sales.sql
--- Purpose: Module: create three sales tables, references and constraints.
+-- Nhiem vu: Tao 3 bang ban hang va cac rang buoc.
 
 -- ============================================================================
 -- TBS_BANHANG: BANG VA RANG BUOC NGHIEP VU BAN HANG

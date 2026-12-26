@@ -1,5 +1,4 @@
--- File: sql/plsql/business_triggers/upcod.sql
--- Source: report 4.2.2.2; percentage discounts are divided by 100.
+-- Nhiem vu: Tinh COD khi them phieu van don lien ket hoa don.
 
 -- ============================================================================
 -- UPCOD: TINH TIEN THU HO KHI THEM PHIEU VAN DON

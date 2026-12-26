@@ -1,5 +1,4 @@
--- File: sql/schema/04_shipping.sql
--- Purpose: Module: create two shipping tables, references and constraints.
+-- Nhiem vu: Tao 2 bang giao hang va cac rang buoc.
 
 -- ============================================================================
 -- TBS_GIAOHANG: BANG VA RANG BUOC NGHIEP VU GIAO HANG

@@ -1,5 +1,4 @@
--- File: sql/setup/01_tablespaces.sql
--- Purpose: Module: create five tablespaces; datafile path and sizes are supplied from .env.
+-- Nhiem vu: Tao 5 tablespace voi duong dan va dung luong tu .env.
 
 -- ============================================================================
 -- TABLESPACE: TO CHUC LUU TRU CHO BON NGHIEP VU VA INDEX

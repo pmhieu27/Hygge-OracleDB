@@ -2,207 +2,108 @@
 
 **Cơ sở dữ liệu quản lý bán lẻ đa chi nhánh trên Oracle Database**
 
-Hygge OracleDB là dự án thực hành thiết kế và triển khai cơ sở dữ liệu quan hệ cho các nghiệp vụ bán hàng, nhập hàng, quản lý tồn kho và giao hàng. Dự án tập trung vào mô hình dữ liệu, tính toàn vẹn tham chiếu, tổ chức schema và lập trình PL/SQL ở tầng database.
+Hygge OracleDB tổ chức dữ liệu khách hàng, nhân viên, hàng hóa, tồn kho, bán hàng, nhập hàng và giao hàng trong một hệ thống quan hệ. Dự án tập trung vào thiết kế database, ràng buộc toàn vẹn, lập trình PL/SQL và quy trình sao lưu/phục hồi.
 
-**Công nghệ:** Oracle Database · SQL · PL/SQL · SQL\*Plus · Python 3 · Git
+**Công nghệ:** Oracle Database · SQL · PL/SQL · SQL*Plus · RMAN · Python · PowerShell
 
-| Thành phần                              |  Quy mô |
-| --------------------------------------- | ------: |
-| Schema nghiệp vụ                        |       4 |
-| Bảng quan hệ                            |      17 |
-| Tablespace                              |       5 |
-| Sequence / trigger sinh mã              | 10 / 10 |
-| Index bổ sung ngoài các index ràng buộc |      10 |
-| Bản ghi trong bộ dữ liệu khởi tạo       |     285 |
+| Thành phần | Quy mô |
+| --- | ---: |
+| Schema / bảng | 4 / 17 |
+| Tablespace | 5 |
+| Sequence / trigger sinh mã | 10 / 10 |
+| Function / procedure nghiệp vụ | 2 / 8 |
+| Trigger nghiệp vụ | 2 |
+| Index bổ sung | 10 |
+| Bản ghi mẫu | 285 |
 
-## Bài toán nghiệp vụ
-
-Một hệ thống bán lẻ đa chi nhánh cần liên kết thông tin khách hàng, nhân viên, hàng hóa và giao dịch trong cùng một mô hình dữ liệu. Hygge tổ chức các nghiệp vụ đó thành bốn nhóm:
-
-- **Danh mục và tồn kho:** quản lý khách hàng, nhóm khách, nhân viên, chức vụ, chi nhánh, hàng hóa, nhóm hàng và thương hiệu; lưu số lượng tồn theo từng cặp hàng hóa–chi nhánh.
-- **Bán hàng:** lưu kênh bán, hóa đơn, chi tiết hàng bán, thông tin thanh toán, chiết khấu và giảm giá.
-- **Nhập hàng:** quản lý nhà cung cấp, hóa đơn nhập, số lượng và đơn giá nhập theo từng mặt hàng.
-- **Giao hàng:** liên kết phiếu vận đơn với hóa đơn bán và đối tác vận chuyển; lưu trạng thái giao, thời gian giao, phí vận chuyển và các khoản thu hộ.
-
-Phạm vi hiện tại là tầng cơ sở dữ liệu và các script thực hành. Repository chưa có giao diện hoặc API. Module PL/SQL bổ sung tự động điều chỉnh tồn kho khi thay đổi chi tiết hóa đơn bán và tính COD khi thêm phiếu vận đơn.
-
-## Kiến trúc dữ liệu
-
-Các bảng được chia theo schema để thể hiện ranh giới nghiệp vụ. Khóa ngoại liên schema và quyền `REFERENCES` kết nối dữ liệu giữa các nhóm.
+## Kiến trúc và chức năng
 
 ```mermaid
 flowchart LR
-    CORE["USER_CORE<br/>Danh mục và tồn kho<br/>9 bảng"]
-    SALES["USER_BANHANG<br/>Bán hàng<br/>3 bảng"]
-    PURCHASE["USER_NHAPHANG<br/>Nhập hàng<br/>3 bảng"]
-    SHIPPING["USER_GIAOHANG<br/>Giao hàng<br/>2 bảng"]
-
-    SALES -->|"Tham chiếu khách hàng, nhân viên, hàng hóa"| CORE
-    PURCHASE -->|"Tham chiếu nhân viên, hàng hóa"| CORE
-    SHIPPING -->|"Tham chiếu hóa đơn bán"| SALES
+    SALES["USER_BANHANG<br/>Bán hàng: 3 bảng"] --> CORE["USER_CORE<br/>Danh mục và tồn kho: 9 bảng"]
+    PURCHASE["USER_NHAPHANG<br/>Nhập hàng: 3 bảng"] --> CORE
+    SHIPPING["USER_GIAOHANG<br/>Giao hàng: 2 bảng"] --> SALES
 ```
 
-| Schema          | Các bảng                                                                                                         |
-| --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `USER_CORE`     | `NHOMKHACH`, `KHACHHANG`, `CHUCVU`, `CHINHANH`, `NHANVIEN`, `NHOMHANG`, `THUONGHIEU`, `HANGHOA`, `HANG_CHINHANH` |
-| `USER_BANHANG`  | `KENHBAN`, `HOADONBAN`, `CHITIETHOADONBAN`                                                                       |
-| `USER_NHAPHANG` | `NHACUNGCAP`, `HOADONNHAP`, `CHITIETHOADONNHAP`                                                                  |
-| `USER_GIAOHANG` | `DOITACGIAOHANG`, `PHIEUVANDON`                                                                                  |
+Các mũi tên thể hiện chiều phụ thuộc khóa ngoại giữa các schema.
 
-Các bảng chi tiết hóa đơn dùng khóa chính ghép giữa mã hóa đơn và mã hàng. Bảng `HANG_CHINHANH` dùng khóa chính ghép giữa mã hàng và mã chi nhánh để phân biệt tồn kho của cùng một mặt hàng tại các địa điểm khác nhau.
+- **Danh mục:** khách hàng, nhóm khách, nhân viên, chức vụ, chi nhánh, hàng hóa, nhóm hàng và thương hiệu.
+- **Tồn kho:** quản lý số lượng theo cặp hàng hóa–chi nhánh; điều chỉnh khi thêm, sửa hoặc xóa chi tiết hóa đơn bán.
+- **Bán/nhập hàng:** hóa đơn, chi tiết, số lượng, đơn giá, giảm giá và thanh toán.
+- **Giao hàng:** đối tác vận chuyển, vận đơn, trạng thái, thời gian giao và tính COD khi tạo phiếu.
+- **Báo cáo PL/SQL:** doanh thu, chiết khấu, hàng bán chạy, hàng cần nhập, tồn kho và tra cứu vận đơn.
+- **Backup/recovery:** RMAN Level 0/1, archivelog, kiểm tra bản sao và mẫu phục hồi SPFILE/controlfile/datafile.
 
-## Điểm nổi bật về kỹ thuật
+Các bảng dùng PRIMARY KEY, FOREIGN KEY, UNIQUE, NOT NULL và CHECK. Sequence kết hợp trigger sinh mã như `KH00001` và `HDB000001`. Khóa chính ghép thể hiện chi tiết hóa đơn và tồn kho theo chi nhánh. Các index hỗ trợ một số khóa ngoại và truy vấn tra cứu; chưa có benchmark hiệu năng.
 
-### Toàn vẹn dữ liệu
+Dự án cung cấp tầng database và công cụ vận hành, chưa có giao diện hoặc API.
 
-Sử dụng `PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `NOT NULL` và `CHECK` để thể hiện các ràng buộc của mô hình. Một số trường như CCCD được ràng buộc duy nhất; số điện thoại được kiểm tra theo định dạng `0000-000-000` bằng `REGEXP_LIKE`.
-
-Các quan hệ tham chiếu bao phủ khách hàng–hóa đơn, hóa đơn–chi tiết, hàng hóa–chi nhánh và hóa đơn bán–phiếu vận đơn. Xem mã tại [sql/schema](sql/schema).
-
-### Sinh mã bằng PL/SQL
-
-Mười cặp sequence và trigger `BEFORE INSERT FOR EACH ROW` sinh mã khi trường mã đầu vào là `NULL`. Mã gồm tiền tố nghiệp vụ và số thứ tự được định dạng bằng `LPAD`, ví dụ `KH00001`, `HH0001`, `HDB000001` và `VD000001`.
-
-Logic sinh mã được đặt tại database để các lệnh INSERT dùng chung một cơ chế. Xem [sql/triggers](sql/triggers).
-
-### Tổ chức lưu trữ và index
-
-Năm tablespace phân tách dữ liệu dùng chung, bán hàng, nhập hàng, giao hàng và index. Cấu hình bao gồm dung lượng khởi tạo, `AUTOEXTEND` và giới hạn dung lượng.
-
-Các index bổ sung được khai báo trên một số cột khóa ngoại, tên khách hàng/nhân viên/hàng hóa và cặp `(NGAYMUA, MAKH)` của hóa đơn bán. Đây là các lựa chọn thiết kế hỗ trợ truy vấn; dự án chưa có benchmark hoặc số liệu chứng minh mức cải thiện hiệu năng. Xem [sql/schema/05_indexes.sql](sql/schema/05_indexes.sql).
-
-### Giao dịch và cập nhật đồng thời
-
-Phần thực hành tồn kho minh họa vấn đề **lost update** và cách sử dụng `SELECT ... FOR UPDATE` kết hợp `COMMIT` để kiểm soát truy cập cùng một dòng dữ liệu.
-
-Repository hiện có script của **session 2** từ bài gốc. Cần bổ sung và phối hợp session 1 để tái hiện đầy đủ kịch bản hai giao dịch; không chạy toàn bộ file như một bài kiểm thử tự động. Xem [hướng dẫn mô phỏng](examples/concurrency/README.md).
-
-### Lập trình PL/SQL nghiệp vụ
-
-Module bổ sung theo mục 4.2 của báo cáo gồm **2 function**, **8 procedure** và **2 trigger nghiệp vụ**, bên cạnh 10 trigger sinh mã. Các routine hỗ trợ báo cáo doanh thu/chiết khấu, hàng bán chạy, hàng cần nhập và tra cứu vận chuyển. Trigger CAPNHAT điều chỉnh tồn kho khi thay đổi chi tiết hóa đơn; UPCOD tính tiền thu hộ khi tạo vận đơn.
-
-```powershell
-# Sau khi đã tạo cấu trúc và nạp seed:
-python scripts/run_database.py plsql
-python scripts/run_database.py plsql-verify
-python scripts/run_database.py plsql-demo
-```
-
-Tham số demo được đặt trong `.env`. Module có script kiểm tra biên dịch và kiểm thử giao dịch với ROLLBACK; chưa xác minh thực thi trên Oracle trong phiên bổ sung. Xem [tài liệu PL/SQL](docs/plsql.md) để biết điều kiện sử dụng, quy tắc tính và giới hạn.
-
-### Sao lưu và phục hồi với RMAN
-
-Bổ sung chiến lược theo Chương 5 của báo cáo dự án: **Level 0 hằng tuần**, **Level 1 differential từ thứ Hai đến thứ Bảy** và **archivelog mỗi 4 giờ**, với recovery window 7 ngày và controlfile autobackup.
-
-Thư mục `backup/` cung cấp script RMAN, công cụ chạy bằng PowerShell có log và mẫu phục hồi database/datafile. Tài liệu kèm hướng dẫn Windows Task Scheduler và khôi phục bảng khách hàng bằng Flashback Drop, bao gồm kiểm tra lại khóa ngoại. Đây là các script và quy trình thực hành; chưa xác minh backup/restore thực tế cho bản repository này.
-
-Xem [hướng dẫn sao lưu và phục hồi](docs/backup-recovery.md) để chuẩn bị môi trường và thực hiện từng tình huống. RMAN chạy ở cấp database/CDB, khác với kết nối PDB dùng để cài đặt schema Hygge.
-
-### Tổ chức triển khai và kiểm tra
-
-Script được chia theo chức năng và thứ tự phụ thuộc: **khởi tạo cấu trúc → nạp dữ liệu → kiểm tra**. Mật khẩu schema được nhập khi chạy và không ghi cứng trong mã. Script cài đặt dừng khi gặp lỗi SQL hoặc lỗi hệ điều hành.
-
-Python được sử dụng cho công cụ kiểm tra tĩnh; script SQL kiểm tra trạng thái đối tượng và số bản ghi sau khi triển khai.
-
-## Cấu trúc repository
+## Cấu trúc thư mục
 
 ```text
-Hygge-OracleDB/
-├── sql/
-│   ├── install.sql          # Khởi tạo cấu trúc và đối tượng database
-│   ├── install_plsql.sql    # Cài routine và trigger nghiệp vụ sau seed
-│   ├── plsql/               # Functions, procedures, business triggers và kiểm thử
-│   ├── seed.sql             # Nạp dữ liệu theo thứ tự phụ thuộc
-│   ├── verify.sql           # Kiểm tra trạng thái đối tượng và số bản ghi
-│   ├── setup/               # Tablespace, user và quyền
-│   ├── schema/              # Bảng, ràng buộc và index
-│   ├── triggers/            # Sequence và trigger theo schema
-│   └── data/                # Dữ liệu khởi tạo của bốn nhóm nghiệp vụ
-├── backup/                  # RMAN, PowerShell và mẫu phục hồi
-├── examples/concurrency/    # Thực hành cập nhật tồn kho đồng thời
-├── scripts/check_sql.py     # Kiểm tra tĩnh, không kết nối Oracle
-└── docs/                    # Đối chiếu mã nguồn và số bản ghi dự kiến
+sql/
+  install.sql             # Điều phối tạo cấu trúc database
+  seed.sql                # Điều phối nạp dữ liệu mẫu
+  install_plsql.sql       # Điều phối cài nghiệp vụ sau seed
+  setup/                  # Tablespace, user, quota và quyền
+  schema/                 # Bảng, ràng buộc và index
+  id_generation/          # Sequence và trigger sinh mã
+  data/                   # Dữ liệu mẫu theo schema
+  plsql/
+    01_grants.sql         # Quyền trực tiếp cho PL/SQL liên schema
+    functions/            # Hàm tính doanh thu và chiết khấu
+    procedures/           # Thủ tục báo cáo và tra cứu
+    business_triggers/    # Tồn kho và COD
+  checks/                 # Kiểm tra dữ liệu mẫu và biên dịch PL/SQL
+backup/                   # RMAN, kiểm tra instance và cấu hình FRA
+scripts/                  # Bộ chạy, đọc .env, format và kiểm tra tĩnh
+examples/                 # Ví dụ gọi nghiệp vụ, không chạy khi cài đặt
+tests/                    # Kiểm thử Python và giao dịch SQL có rollback
+docs/                     # Hướng dẫn cấu hình, nghiệp vụ và vận hành
 ```
 
-## Cấu hình và chạy dự án
+Xem [nhiệm vụ từng file và các lệnh chạy](docs/project-guide.md).
 
-Toàn bộ cấu hình kết nối, mật khẩu, vị trí datafile, dung lượng tablespace, backup và phục hồi được quản lý tại **`.env`** ở thư mục gốc. File này không được đưa lên Git; [.env.example](.env.example) chứa các biến cần điền và không có mật khẩu thật.
+## Cấu hình và cài đặt
 
-Xem [hướng dẫn cấu hình và nhiệm vụ từng file](docs/project-guide.md) để biết giá trị bắt buộc cho từng thao tác. Các trường cần điền trước khi cài đặt gồm Oracle Home, host/port, dịch vụ PDB, tài khoản/mật khẩu quản trị, thư mục datafile và mật khẩu của bốn schema.
-
-Chuẩn bị Oracle Database (hướng tới 19c), SQL*Plus và Python 3. File SQL dùng UTF-8; bộ chạy đặt NLS_LANG phù hợp. Tài khoản quản trị PDB phải có quyền tạo tablespace/user, đối tượng liên schema và đọc các view DBA cần thiết. Thư mục datafile trên máy chủ Oracle phải tồn tại và tài khoản dịch vụ có quyền ghi.
+Chuẩn bị Oracle Database (hướng tới 19c), SQL*Plus và Python 3. Điền thông tin vào **`.env`** tại thư mục gốc; file riêng này không được Git theo dõi. [.env.example](.env.example) liệt kê các biến và để trống mật khẩu.
 
 ```powershell
-# Chỉ sao chép nếu chưa có .env; sau đó chỉnh giá trị trong file.
+# Chỉ sao chép nếu chưa có .env, sau đó chỉnh giá trị.
 Copy-Item .env.example .env
 
-# Kiểm tra cấu hình, chưa kết nối database.
+# Kiểm tra đầu vào, chưa kết nối database.
 python scripts/run_database.py install --check-config
 
-# Chạy trên PDB thử nghiệm mới sau khi đã điền cấu hình.
+# Chạy lần lượt trên PDB thử nghiệm mới.
 python scripts/run_database.py install
 python scripts/run_database.py seed
 python scripts/run_database.py verify
+python scripts/run_database.py plsql
+python scripts/run_database.py plsql-verify
 ```
 
-Bộ chạy truyền cấu hình qua stdin của SQL*Plus; mật khẩu không được ghi vào argv hoặc file SQL trung gian. Các file SQL là module được gọi theo đúng thứ tự, không tự đọc `.env` khi mở trực tiếp trong SQL Developer. `install.sql` không còn yêu cầu nhập bằng `ACCEPT`.
+Tài khoản quản trị cần quyền tạo đối tượng liên schema và đọc các view DBA. Thư mục datafile phải tồn tại trên máy chủ Oracle. Bộ chạy đọc `.env`, truyền thông tin qua stdin của SQL*Plus và không ghi mật khẩu vào tham số tiến trình hoặc file SQL trung gian.
 
-**Các script không hỗ trợ chạy lặp trên cấu trúc có sẵn.** DDL Oracle tự commit; rollback không xóa các đối tượng đã tạo nếu cài đặt lỗi giữa chừng.
+Cài nghiệp vụ **sau seed** để trigger tồn kho/COD không xử lý lại dữ liệu mẫu. Không chạy install/seed lặp trên database đã có dữ liệu. DDL Oracle tự commit, nên rollback không thể xóa các đối tượng đã tạo khi cài đặt lỗi giữa chừng.
 
-Backup tiếp tục dùng PowerShell, với các giá trị đọc từ cùng `.env`:
+## Sử dụng và kiểm thử
 
 ```powershell
-.\backup\run-backup.ps1 -Mode configure -CheckSyntax
-.\backup\run-backup.ps1 -Mode level0
-```
+# Báo cáo chỉ đọc, với các biến PLSQL_* trong .env.
+python scripts/run_database.py plsql-demo
 
-Lệnh đầu chỉ kiểm tra cú pháp, lệnh sau chạy backup thật khi môi trường đã sẵn sàng. Xem [hướng dẫn backup/recovery](docs/backup-recovery.md) trước khi vận hành hoặc phục hồi.
+# Kiểm thử nghiệp vụ trên PDB thử nghiệm; tự rollback dữ liệu TEST*.
+python scripts/run_database.py plsql-test
 
-## Truy vấn minh họa
-
-Tra cứu tồn kho của từng mặt hàng theo chi nhánh, bằng tài khoản có quyền đọc các bảng tương ứng:
-
-```sql
-SELECT cn.MACHINHANH,
-       cn.TENCHINHANH,
-       hh.MAHANG,
-       hh.TENHANG,
-       ton.SOLUONGTONKHO
-FROM USER_CORE.HANG_CHINHANH ton
-JOIN USER_CORE.HANGHOA hh
-  ON hh.MAHANG = ton.MAHANG
-JOIN USER_CORE.CHINHANH cn
-  ON cn.MACHINHANH = ton.MACHINHANH
-ORDER BY cn.MACHINHANH, hh.MAHANG;
-```
-
-Truy vấn thể hiện cách bảng liên kết `HANG_CHINHANH` kết hợp danh mục hàng hóa và chi nhánh để cung cấp thông tin tồn kho.
-
-## Kiểm tra và trạng thái xác minh
-
-| Hình thức                       | Nội dung                                                                           | Trạng thái                                            |
-| ------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Kiểm tra tĩnh                   | Đường dẫn include, số bảng/sequence/trigger, dấu kết thúc khối PL/SQL và số INSERT | Đã chạy thành công                                    |
-| Đối chiếu nguồn                 | 285 lệnh INSERT và thứ tự dữ liệu so với file SQL ban đầu                          | Đã đối chiếu khi tổ chức lại repository               |
-| Kiểm tra trên Oracle            | Đối tượng `INVALID`, lỗi biên dịch và số bản ghi trên 17 bảng                      | Có script; chưa xác minh thực thi cho bản tổ chức lại |
-| Kiểm thử đồng thời và hiệu năng | Phối hợp hai session, execution plan và benchmark                                  | Chưa hoàn thiện                                       |
-
-Chạy kiểm tra tĩnh với Python 3, không cần thư viện ngoài:
-
-```bash
-python scripts/check_sql.py
-```
-
-Sau khi cài đặt và nạp dữ liệu, chạy `python scripts/run_database.py verify`. Script báo lỗi nếu có đối tượng `INVALID` hoặc số bản ghi khác kỳ vọng; tổng dữ liệu dự kiến là **285 bản ghi**. Xem các số bản ghi kỳ vọng trong [sql/verify.sql](sql/verify.sql).
-
-## Quy ước mã nguồn
-
-SQL dùng 4 dấu cách để thụt dòng, căn thẳng tên cột/kiểu dữ liệu/ràng buộc, keyword viết hoa và giữ nguyên giá trị chuỗi. Tiêu đề lớn dùng khung `=`, phần nhỏ dùng gạch ngang. Mỗi file cài đặt có chú thích nhiệm vụ ở đầu file.
-
-```powershell
+# Kiểm tra không kết nối database.
 python scripts/format_sql.py --check
 python scripts/check_sql.py
-python scripts/test_config.py
+python -m unittest discover -s tests -v
 ```
 
-Chi tiết về định dạng, đầu vào và luồng chạy: [docs/project-guide.md](docs/project-guide.md).
+Tài liệu [PL/SQL](docs/plsql.md) mô tả từng routine, quy tắc tính và giới hạn. Tài liệu [backup/recovery](docs/backup-recovery.md) hướng dẫn chạy RMAN và thiết lập lịch sao lưu.
+
+SQL được thống nhất UTF-8, LF, thụt 4 dấu cách, căn thẳng các khai báo cột và dùng hai cấp tiêu đề comment. Kiểm tra tĩnh bao gồm định dạng, đường dẫn gọi script, đối tượng, kiểu `%TYPE`, ràng buộc và số INSERT. Mọi file SQL còn lại đều thuộc một luồng chạy xác định.
+
+**Trạng thái xác minh:** kiểm tra tĩnh và kiểm thử cấu hình đã đạt; RMAN đã qua CHECKSYNTAX. Chưa xác minh biên dịch PL/SQL, DML và phục hồi trên Oracle thực tế. Các kiểm tra không kết nối database không thay thế kiểm thử tích hợp.

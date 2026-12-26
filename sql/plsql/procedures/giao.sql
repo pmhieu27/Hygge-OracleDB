@@ -1,5 +1,4 @@
--- File: sql/plsql/procedures/giao.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Liet ke van don co han giao trong 24 gio toi.
 
 -- ============================================================================
 -- VAN DON DANG GIAO CO HAN TRONG 24 GIO TOI

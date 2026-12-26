@@ -1,5 +1,4 @@
--- File: sql/install.sql
--- Purpose: Entry point: create tablespaces, users and all schema objects; inputs from .env via run_database.py.
+-- Nhiem vu: Khoi tao tablespace, user, bang, rang buoc, index va bo sinh ma.
 
 -- ============================================================================
 -- CAI DAT: KHOI TAO TABLESPACE, USER VA DOI TUONG DATABASE
@@ -25,8 +24,8 @@ SET DEFINE OFF
 @@schema/03_purchasing.sql
 @@schema/04_shipping.sql
 @@schema/05_indexes.sql
-@@triggers/01_core.sql
-@@triggers/02_sales.sql
-@@triggers/03_purchasing.sql
-@@triggers/04_shipping.sql
+@@id_generation/01_core.sql
+@@id_generation/02_sales.sql
+@@id_generation/03_purchasing.sql
+@@id_generation/04_shipping.sql
 PROMPT Structure created. Next: python scripts/run_database.py seed

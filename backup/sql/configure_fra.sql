@@ -1,11 +1,9 @@
--- File: backup/sql/configure_fra.sql
--- Purpose: Set FRA from .env at root/instance level; invoked by run_database.py configure-fra.
+-- Nhiem vu: Dat duong dan va dung luong FRA cua instance tu .env.
 
 -- ============================================================================
 -- CAU HINH FRA: DUONG DAN VA DUNG LUONG TU .ENV
 -- ============================================================================
 
--- Purpose: configure FRA at instance/root level using values provided by run_database.py.
 -- Requires SYSDBA, an existing writable directory and an instance using SPFILE.
 SET ECHO OFF
 SET VERIFY OFF

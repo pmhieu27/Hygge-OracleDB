@@ -1,5 +1,4 @@
--- File: sql/plsql/verify.sql
--- Purpose: fail on missing/invalid PL/SQL units, even if CREATE printed only a warning.
+-- Nhiem vu: Kiem tra du 12 doi tuong PL/SQL VALID va hien thi trang thai trigger.
 
 -- ============================================================================
 -- KIEM TRA BIEN DICH 10 NGHIEP VU VA 2 TRIGGER

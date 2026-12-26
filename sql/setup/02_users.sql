@@ -1,5 +1,4 @@
--- File: sql/setup/02_users.sql
--- Purpose: Module: create four schema owners and grants; passwords are supplied from .env.
+-- Nhiem vu: Tao 4 schema, dat mat khau, quota va quyen truy cap.
 
 -- ============================================================================
 -- USER: CHU SO HUU SCHEMA VA PHAN QUYEN

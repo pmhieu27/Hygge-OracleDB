@@ -10,13 +10,13 @@ from project_config import ROOT, client, oracle_path, password, pattern_value, r
 ACTIONS = {
     'install': 'sql/install.sql',
     'seed': 'sql/seed.sql',
-    'verify': 'sql/verify.sql',
+    'verify': 'sql/checks/verify_seed.sql',
     'preflight': 'backup/sql/preflight.sql',
     'configure-fra': 'backup/sql/configure_fra.sql',
     'plsql': 'sql/install_plsql.sql',
-    'plsql-verify': 'sql/plsql/verify.sql',
-    'plsql-demo': 'sql/plsql/demo.sql',
-    'plsql-test': 'sql/plsql/smoke_test.sql',
+    'plsql-verify': 'sql/checks/verify_plsql.sql',
+    'plsql-demo': 'examples/plsql_reports.sql',
+    'plsql-test': 'tests/sql/plsql_smoke.sql',
 }
 
 

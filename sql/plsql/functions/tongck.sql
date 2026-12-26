@@ -1,5 +1,4 @@
--- File: sql/plsql/functions/tongck.sql
--- Source: project report, section 4.2; adapted to the current schema.
+-- Nhiem vu: Tinh tong chiet khau theo ngay va chi nhanh.
 
 -- ============================================================================
 -- TONG CHIET KHAU HOA DON THEO NGAY
