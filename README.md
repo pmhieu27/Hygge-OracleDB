@@ -1,107 +1,107 @@
-# Hệ thống quản lý chuỗi siêu thị Hygge (Oracle Database)
+# Hygge Supermarket Chain Management System (Oracle Database)
 
-Thiết kế cơ sở dữ liệu quan hệ và xây dựng xử lý nghiệp vụ bằng SQL, PL/SQL trên **Oracle Database 19c**. Hệ thống quản lý hàng hóa, khách hàng, tồn kho theo chi nhánh, nhập hàng, bán hàng đa kênh và giao vận; kèm báo cáo kinh doanh, mô phỏng giao dịch đồng thời và kịch bản sao lưu/phục hồi.
+Relational database design and business logic development using SQL and PL/SQL on **Oracle Database 19c**. The system manages products, customers, branch inventory, purchasing, multichannel sales, and shipping, with business reports, concurrent transaction demonstrations, and backup/recovery scripts.
 
-## Công nghệ và môi trường
+## Technology and Environment
 
-| Thành phần                | Công nghệ                        |
-| ------------------------- | -------------------------------- |
-| Hệ quản trị cơ sở dữ liệu | Oracle Database 19c              |
-| Ngôn ngữ                  | SQL, PL/SQL                      |
-| Công cụ làm việc          | Oracle SQL Developer, SQL\*Plus  |
-| Sao lưu và phục hồi       | RMAN, ARCHIVELOG, Flashback Drop |
+| Component | Technology |
+| --- | --- |
+| Database | Oracle Database 19c |
+| Languages | SQL, PL/SQL |
+| Development Tools | Oracle SQL Developer, SQL*Plus |
+| Backup and Recovery | RMAN, ARCHIVELOG, Flashback Drop |
 
-## Thiết kế cơ sở dữ liệu
+## Database Design
 
-![Sơ đồ ERD hệ thống Hygge](docs/database_schema.png)
+![Hygge database relationship diagram](docs/database_schema.png)
 
-Dữ liệu được tổ chức thành **17 bảng trong 4 schema**, với 4 tablespace nghiệp vụ và `TBS_INDEX` dành cho chỉ mục.
+The database contains **17 tables across 4 schemas**, with 4 business tablespaces and a dedicated `TBS_INDEX` tablespace for indexes.
 
-| Schema          | Số bảng | Phạm vi quản lý                                                |
-| --------------- | :-----: | -------------------------------------------------------------- |
-| `USER_CORE`     |    9    | Khách hàng, nhân viên, chi nhánh, danh mục hàng hóa và tồn kho |
-| `USER_BANHANG`  |    3    | Kênh bán, hóa đơn bán và chi tiết hóa đơn bán                  |
-| `USER_NHAPHANG` |    3    | Nhà cung cấp, hóa đơn nhập và chi tiết hóa đơn nhập            |
-| `USER_GIAOHANG` |    2    | Đối tác giao hàng và phiếu vận đơn                             |
+| Schema | Tables | Scope |
+| --- | :---: | --- |
+| `USER_CORE` | 9 | Customers, employees, branches, product catalogs, and inventory |
+| `USER_BANHANG` | 3 | Sales channels, sales invoices, and invoice line items |
+| `USER_NHAPHANG` | 3 | Suppliers, purchase invoices, and invoice line items |
+| `USER_GIAOHANG` | 2 | Shipping partners and shipment records |
 
-### Danh mục bảng
+### Table Catalog
 
-| Schema          | Bảng                | Khóa chính             | Nội dung                                  |
-| --------------- | ------------------- | ---------------------- | ----------------------------------------- |
-| `USER_CORE`     | `NHOMKHACH`         | `MANHOMKH`             | Nhóm và ưu đãi khách hàng                 |
-| `USER_CORE`     | `KHACHHANG`         | `MAKH`                 | Thông tin, nhóm và điểm khách hàng        |
-| `USER_CORE`     | `CHUCVU`            | `MACHUCVU`             | Danh mục chức vụ                          |
-| `USER_CORE`     | `CHINHANH`          | `MACHINHANH`           | Danh mục chi nhánh                        |
-| `USER_CORE`     | `NHANVIEN`          | `MANV`                 | Nhân viên, chức vụ và chi nhánh           |
-| `USER_CORE`     | `NHOMHANG`          | `MANHOMHANG`           | Nhóm hàng hóa                             |
-| `USER_CORE`     | `THUONGHIEU`        | `MATHUONGHIEU`         | Danh mục thương hiệu                      |
-| `USER_CORE`     | `HANGHOA`           | `MAHANG`               | Thuộc tính và giá bán hàng hóa            |
-| `USER_CORE`     | `HANG_CHINHANH`     | `MAHANG`, `MACHINHANH` | Tồn kho, vị trí và giảm giá tại chi nhánh |
-| `USER_BANHANG`  | `KENHBAN`           | `MAKENHBAN`            | Danh mục kênh bán                         |
-| `USER_BANHANG`  | `HOADONBAN`         | `MAHDB`                | Thông tin đầu hóa đơn bán                 |
-| `USER_BANHANG`  | `CHITIETHOADONBAN`  | `MAHDB`, `MAHANG`      | Số lượng, đơn giá và giảm giá từng hàng   |
-| `USER_NHAPHANG` | `NHACUNGCAP`        | `MANCC`                | Thông tin nhà cung cấp                    |
-| `USER_NHAPHANG` | `HOADONNHAP`        | `MAHDN`                | Thông tin đầu hóa đơn nhập                |
-| `USER_NHAPHANG` | `CHITIETHOADONNHAP` | `MAHDN`, `MAHANG`      | Số lượng và đơn giá nhập                  |
-| `USER_GIAOHANG` | `DOITACGIAOHANG`    | `MADTGH`               | Thông tin đơn vị giao hàng                |
-| `USER_GIAOHANG` | `PHIEUVANDON`       | `MAVANDON`             | Trạng thái giao, phí và COD               |
+| Schema | Table | Primary Key | Purpose |
+| --- | --- | --- | --- |
+| `USER_CORE` | `NHOMKHACH` | `MANHOMKH` | Customer groups and benefits |
+| `USER_CORE` | `KHACHHANG` | `MAKH` | Customer details, group membership, and loyalty points |
+| `USER_CORE` | `CHUCVU` | `MACHUCVU` | Job positions |
+| `USER_CORE` | `CHINHANH` | `MACHINHANH` | Branch directory |
+| `USER_CORE` | `NHANVIEN` | `MANV` | Employees, positions, and branch assignments |
+| `USER_CORE` | `NHOMHANG` | `MANHOMHANG` | Product categories |
+| `USER_CORE` | `THUONGHIEU` | `MATHUONGHIEU` | Brand directory |
+| `USER_CORE` | `HANGHOA` | `MAHANG` | Product attributes and selling prices |
+| `USER_CORE` | `HANG_CHINHANH` | `MAHANG`, `MACHINHANH` | Branch inventory, storage locations, and discounts |
+| `USER_BANHANG` | `KENHBAN` | `MAKENHBAN` | Sales channel directory |
+| `USER_BANHANG` | `HOADONBAN` | `MAHDB` | Sales invoice headers |
+| `USER_BANHANG` | `CHITIETHOADONBAN` | `MAHDB`, `MAHANG` | Quantities, unit prices, and line-item discounts |
+| `USER_NHAPHANG` | `NHACUNGCAP` | `MANCC` | Supplier details |
+| `USER_NHAPHANG` | `HOADONNHAP` | `MAHDN` | Purchase invoice headers |
+| `USER_NHAPHANG` | `CHITIETHOADONNHAP` | `MAHDN`, `MAHANG` | Purchase quantities and unit costs |
+| `USER_GIAOHANG` | `DOITACGIAOHANG` | `MADTGH` | Shipping partner details |
+| `USER_GIAOHANG` | `PHIEUVANDON` | `MAVANDON` | Delivery status, fees, and cash on delivery (COD) |
 
-## Các thành phần chính
+## Key Components
 
-- **Schema và ràng buộc:** 17 khóa chính, 18 khóa ngoại, các ràng buộc `CHECK`, `UNIQUE` và quyền truy cập chéo schema được cấp trực tiếp.
-- **Index và dữ liệu mẫu:** 10 index bổ sung phục vụ tra cứu/JOIN, ngoài index cho khóa chính và unique; 285 bản ghi mẫu.
-- **Sinh mã tự động:** 10 sequence và 10 trigger `BEFORE INSERT`.
-- **Báo cáo SQL:** tồn kho theo chi nhánh, doanh thu, hàng bán chạy, khách hàng, nhà cung cấp và hiệu quả giao vận.
+- **Schemas and Constraints:** 17 primary keys, 18 foreign keys, `CHECK` and `UNIQUE` constraints, and direct cross-schema privilege grants.
+- **Indexes and Sample Data:** 10 additional indexes for lookups and joins, alongside primary-key and unique-constraint indexes; 285 sample records.
+- **Automatic ID Generation:** 10 sequences and 10 `BEFORE INSERT` triggers.
+- **SQL Reports:** Branch inventory, revenue, best-selling products, customers, suppliers, and shipping performance.
 
-| Thành phần PL/SQL                | Nghiệp vụ                                                                                       |
-| -------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `DOANHTHUNGAY`, `TONGCK`         | Tính doanh thu và tổng chiết khấu theo ngày, chi nhánh                                          |
-| `TIMKIEM`, `TTDH`                | Tra cứu vận đơn theo chi nhánh, trạng thái hoặc số điện thoại                                   |
-| `HANGCHAY`, `KIEMHANG`, `SOHANG` | Thống kê hàng bán chạy, kiểm tra tồn kho và số lượng bán                                        |
-| `CUOINGAY`, `GIAO`, `GIAM`       | Xem tồn kho hiện tại, vận đơn sắp đến hạn và hàng đang giảm giá                                 |
-| Trigger `CAPNHAT`                | Điều chỉnh tồn kho khi thêm/sửa/xóa chi tiết hóa đơn bán; kiểm tra số lượng và tồn kho khả dụng |
-| Trigger `UPCOD`                  | Tính COD khi thêm vận đơn từ tiền hàng, giảm giá, phí và khoản đã thanh toán                    |
+| PL/SQL Component | Business Function |
+| --- | --- |
+| `DOANHTHUNGAY`, `TONGCK` | Calculate daily revenue and total invoice discounts by branch |
+| `TIMKIEM`, `TTDH` | Look up shipments by branch, status, or phone number |
+| `HANGCHAY`, `KIEMHANG`, `SOHANG` | Identify best-selling products, check inventory, and report quantities sold |
+| `CUOINGAY`, `GIAO`, `GIAM` | View current inventory, upcoming delivery deadlines, and discounted products |
+| `CAPNHAT` trigger | Adjust inventory when sales invoice line items are inserted, updated, or deleted; validate quantities and available stock |
+| `UPCOD` trigger | Calculate COD when a shipment is inserted, using item totals, discounts, fees, and payments already received |
 
-Phần giao dịch mô phỏng **Lost Update** và sử dụng `SELECT FOR UPDATE` để khóa dòng. Phần quản trị gồm **ARCHIVELOG**, backup RMAN **level 0**, **level 1 differential**, archived log, restore/recovery toàn database và **Flashback Drop**.
+The transaction scripts demonstrate **Lost Update** and row locking with `SELECT FOR UPDATE`. Administration scripts cover **ARCHIVELOG**, RMAN **level 0** and **differential level 1** backups, archived redo log backups, full database restore/recovery, and **Flashback Drop**.
 
-## 📂 Cấu trúc thư mục
+## 📂 Project Structure
 
 ```text
 Hygge OracleDB/
 ├── README.md
 ├── .gitignore
-├── docs/                         # ERD và sơ đồ quan hệ
+├── docs/                         # ERD and database relationship diagram
 ├── sql/
-│   ├── 01_create_tablespaces.sql  # Tạo 5 tablespace
-│   ├── 02_create_users.sql        # Tạo 4 user/schema và quota
-│   ├── 03_create_tables.sql       # Tạo bảng, khóa chính, CHECK và UNIQUE
-│   ├── 04_grant_privileges.sql    # Cấp quyền và tạo khóa ngoại
-│   ├── 05_create_indexes.sql      # Tạo index bổ sung
-│   ├── 06_create_sequences.sql    # Tạo sequence sinh mã
-│   └── 07_insert_sample_data.sql  # Nạp dữ liệu mẫu
+│   ├── 01_create_tablespaces.sql  # Create 5 tablespaces
+│   ├── 02_create_users.sql        # Create 4 users/schemas and assign quotas
+│   ├── 03_create_tables.sql       # Create tables, primary keys, CHECK, and UNIQUE constraints
+│   ├── 04_grant_privileges.sql    # Grant privileges and create foreign keys
+│   ├── 05_create_indexes.sql      # Create additional indexes
+│   ├── 06_create_sequences.sql    # Create ID generation sequences
+│   └── 07_insert_sample_data.sql  # Insert sample data
 ├── plsql/
-│   ├── auto_id_triggers.sql       # Trigger tự sinh mã
-│   ├── functions.sql              # 2 function
-│   ├── procedures.sql             # 8 procedure
-│   └── business_triggers.sql      # 2 trigger nghiệp vụ và kiểm tra biên dịch
-├── reports/                      # Báo cáo tồn kho và kinh doanh
-├── transactions/                 # Hai session mô phỏng Lost Update và khóa dòng
-├── screenshots/                  # Ảnh minh họa tồn kho trước và sau trigger
+│   ├── auto_id_triggers.sql       # Automatic ID generation triggers
+│   ├── functions.sql              # 2 functions
+│   ├── procedures.sql             # 8 procedures
+│   └── business_triggers.sql      # 2 business triggers and compilation checks
+├── reports/                      # Inventory and business reports
+├── transactions/                 # Two sessions demonstrating Lost Update and row locking
+├── screenshots/                  # Inventory screenshots before and after trigger operations
 └── administration/
-    ├── archive_log.sql            # Bật ARCHIVELOG
-    ├── rman/                     # Cấu hình, backup và restore/recovery
-    └── flashback/                # Khôi phục bảng từ recycle bin
+    ├── archive_log.sql            # Enable ARCHIVELOG
+    ├── rman/                     # Configuration, backups, and restore/recovery
+    └── flashback/                # Recover a dropped table from the recycle bin
 ```
 
-## Thứ tự triển khai
+## Deployment Order
 
-Khởi tạo trên **schema mới**, bằng tài khoản DBA tại PDB đích. Sử dụng SQL\*Plus hoặc chế độ **Run Script** trong SQL Developer.
+Initialize **new schemas** using a DBA account connected to the target PDB. Use SQL*Plus or **Run Script** mode in SQL Developer.
 
-1. Thực hiện các file SQL **01–06** theo thứ tự để tạo cấu trúc, cấp quyền và tạo sequence.
-2. Tạo trigger sinh mã trong `plsql/auto_id_triggers.sql`.
-3. Nạp dữ liệu mẫu bằng SQL **07**, trước khi bật trigger nghiệp vụ.
-4. Biên dịch lần lượt `functions.sql`, `procedures.sql`, `business_triggers.sql`. File cuối kiểm tra đủ 12 đối tượng nghiệp vụ `VALID` rồi bật 2 trigger.
+1. Execute SQL files **01–06** in order to create the database structure, grant privileges, and create sequences.
+2. Create the ID generation triggers using `plsql/auto_id_triggers.sql`.
+3. Load sample data using SQL file **07**, before enabling the business triggers.
+4. Compile `functions.sql`, `procedures.sql`, and `business_triggers.sql` in that order. The last file checks that all 12 business objects are `VALID` before enabling the 2 business triggers.
 
-Đường dẫn datafile được nhập tại file **01**; mật khẩu 4 user được nhập ẩn tại file **02**. Các script nhận tham số trực tiếp.
+Enter the datafile directory in file **01** and the 4 user passwords through hidden prompts in file **02**. Scripts accept parameters directly.
 
-Các kịch bản giao dịch và quản trị được thực hiện riêng. ARCHIVELOG cần `SYSDBA` và cửa sổ bảo trì; RMAN dùng `SYSBACKUP` hoặc `SYSDBA` tại CDB root/non-CDB. [Chi tiết tham số và điều kiện backup/recovery](administration/rman/README.md).
+Run transaction and administration scenarios separately. Enabling ARCHIVELOG requires `SYSDBA` access and a maintenance window; RMAN uses `SYSBACKUP` or `SYSDBA` at the CDB root or in a non-CDB database. [Backup/recovery parameters and prerequisites](administration/rman/README.md).
