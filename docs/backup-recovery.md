@@ -64,6 +64,8 @@ ALTER SYSTEM SET db_recovery_file_dest = 'D:\app\oracle\fast_recovery_area' SCOP
 
 ## 3. Cấu hình và chạy backup
 
+Có thể cấu hình `ORACLE_HOME`, `ORACLE_SID`, `BACKUP_DIRECTORY` và `RMAN_RETENTION_DAYS` trong `.env` theo [hướng dẫn cấu hình](../README.md#cấu-hình-môi-trường). Wrapper tự đọc file này; các tham số truyền trực tiếp sẽ ghi đè giá trị tương ứng. Ví dụ khi đã điền `.env`, dùng `.\backup\run-backup.ps1 -Mode configure`. Mặc định giữ recovery window 7 ngày như báo cáo; thay giá trị cần chạy lại mode `configure` để áp dụng.
+
 Từ thư mục gốc repository, chạy cấu hình RMAN một lần:
 
 ```powershell
