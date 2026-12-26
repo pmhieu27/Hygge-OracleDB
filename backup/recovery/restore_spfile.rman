@@ -1,6 +1,0 @@
-# MANUAL TEMPLATE: stopped instance, correct target and a backup containing SPFILE.
-# &1 = DBID; &2 = full path of the controlfile/SPFILE autobackup piece.
-SET DBID &1;
-STARTUP NOMOUNT;
-RESTORE SPFILE FROM '&2';
-SHUTDOWN IMMEDIATE;

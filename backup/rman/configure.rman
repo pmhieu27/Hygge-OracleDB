@@ -1,9 +1,0 @@
-# &1 = existing backup directory on the Oracle host (forward slashes).
-# &2 = recovery window in days (default 7 through run-backup.ps1).
-# Run once at CDB root / non-CDB, outside a RUN block.
-CONFIGURE DEFAULT DEVICE TYPE TO DISK;
-CONFIGURE CONTROLFILE AUTOBACKUP ON;
-CONFIGURE CONTROLFILE AUTOBACKUP FORMAT FOR DEVICE TYPE DISK TO '&1/ctl_%F.bkp';
-CONFIGURE BACKUP OPTIMIZATION ON;
-CONFIGURE RETENTION POLICY TO RECOVERY WINDOW OF &2 DAYS;
-SHOW ALL;

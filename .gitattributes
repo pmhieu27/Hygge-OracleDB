@@ -1,6 +1,6 @@
 * text=auto
 *.sql text eol=lf
 *.md text eol=lf
-*.py text eol=lf
 *.rman text eol=lf
-*.ps1 text eol=lf
+*.png binary
+*.pdf binary

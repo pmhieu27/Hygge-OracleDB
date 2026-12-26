@@ -1,5 +1,0 @@
-# Read and validate available backups; does not restore live datafiles.
-LIST BACKUP SUMMARY;
-REPORT OBSOLETE;
-RESTORE DATABASE VALIDATE;
-RESTORE ARCHIVELOG ALL VALIDATE;

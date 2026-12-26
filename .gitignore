@@ -1,7 +1,6 @@
 # Local credentials / configuration
 .env
 .env.*
-!.env.example
 *.local.sql
 # Oracle data and client output
 *.dbf
@@ -21,4 +20,4 @@ __pycache__/
 *.arc
 *.trc
 *.trm
-backup/logs/
+administration/logs/

@@ -1,0 +1,181 @@
+-- ============================================================================
+-- BUSINESS TRIGGERS
+-- ============================================================================
+
+SET ECHO OFF
+SET VERIFY OFF
+SET DEFINE OFF
+SET SQLBLANKLINES ON
+WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
+
+SET SERVEROUTPUT ON
+
+-- ============================================================================
+-- CAPNHAT: DIEU CHINH TON KHO TRONG CUNG GIAO DICH BAN HANG
+-- ============================================================================
+
+CREATE OR REPLACE TRIGGER USER_BANHANG.CAPNHAT
+AFTER INSERT OR UPDATE OR DELETE ON USER_BANHANG.CHITIETHOADONBAN
+FOR EACH ROW
+DISABLE
+DECLARE
+    V_OLD_BRANCH USER_CORE.NHANVIEN.MACHINHANH%TYPE;
+    V_NEW_BRANCH USER_CORE.NHANVIEN.MACHINHANH%TYPE;
+
+    PROCEDURE APPLY_DELTA (
+        P_BRANCH IN USER_CORE.HANG_CHINHANH.MACHINHANH%TYPE,
+        P_ITEM   IN USER_CORE.HANG_CHINHANH.MAHANG%TYPE,
+        P_DELTA  IN NUMBER
+    ) IS
+    BEGIN
+        IF P_DELTA = 0 THEN
+            RETURN;
+        END IF;
+
+        -- Atomic guarded update: concurrent sales cannot consume the same stock.
+        UPDATE USER_CORE.HANG_CHINHANH
+        SET SOLUONGTONKHO = SOLUONGTONKHO + P_DELTA
+        WHERE MACHINHANH = P_BRANCH
+          AND MAHANG = P_ITEM
+          AND SOLUONGTONKHO IS NOT NULL
+          AND SOLUONGTONKHO + P_DELTA >= 0;
+
+        IF SQL%ROWCOUNT <> 1 THEN
+            RAISE_APPLICATION_ERROR(-20021, 'Khong du ton kho hoac chua co hang tai chi nhanh.');
+        END IF;
+    END;
+BEGIN
+    IF INSERTING OR UPDATING THEN
+        IF :NEW.SOLUONG IS NULL OR :NEW.SOLUONG <= 0 THEN
+            RAISE_APPLICATION_ERROR(-20020, 'So luong ban phai lon hon 0.');
+        END IF;
+
+        SELECT N.MACHINHANH
+        INTO V_NEW_BRANCH
+        FROM USER_BANHANG.HOADONBAN H
+        JOIN USER_CORE.NHANVIEN N ON N.MANV = H.MANV
+        WHERE H.MAHDB = :NEW.MAHDB;
+    END IF;
+
+    IF DELETING OR UPDATING THEN
+        IF :OLD.SOLUONG IS NULL OR :OLD.SOLUONG <= 0 THEN
+            RAISE_APPLICATION_ERROR(-20022, 'Chi tiet cu co so luong khong hop le; can doi soat.');
+        END IF;
+
+        SELECT N.MACHINHANH
+        INTO V_OLD_BRANCH
+        FROM USER_BANHANG.HOADONBAN H
+        JOIN USER_CORE.NHANVIEN N ON N.MANV = H.MANV
+        WHERE H.MAHDB = :OLD.MAHDB;
+    END IF;
+
+    IF UPDATING AND :OLD.MAHANG = :NEW.MAHANG AND V_OLD_BRANCH = V_NEW_BRANCH THEN
+        APPLY_DELTA(V_NEW_BRANCH, :NEW.MAHANG, :OLD.SOLUONG - :NEW.SOLUONG);
+    ELSE
+        IF DELETING OR UPDATING THEN
+            APPLY_DELTA(V_OLD_BRANCH, :OLD.MAHANG, :OLD.SOLUONG);
+        END IF;
+        IF INSERTING OR UPDATING THEN
+            APPLY_DELTA(V_NEW_BRANCH, :NEW.MAHANG, -:NEW.SOLUONG);
+        END IF;
+    END IF;
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20023, 'Hoa don hoac nhan vien khong ton tai.');
+END;
+/
+
+-- ============================================================================
+-- UPCOD: TINH TIEN THU HO KHI THEM PHIEU VAN DON
+-- ============================================================================
+
+CREATE OR REPLACE TRIGGER USER_GIAOHANG.UPCOD
+BEFORE INSERT ON USER_GIAOHANG.PHIEUVANDON
+FOR EACH ROW
+DISABLE
+DECLARE
+    V_TIENHANG  NUMBER;
+    V_GIAMGIA   NUMBER;
+    V_CHIETKHAU NUMBER;
+    V_THANHTOAN NUMBER;
+    V_COUNT     PLS_INTEGER;
+BEGIN
+    -- Unlinked shipments keep their supplied COD; no invoice total is available.
+    IF :NEW.MAHDB IS NULL THEN
+        RETURN;
+    END IF;
+
+    SELECT NVL(GIAMGIADIEMTICHLUY, 0), NVL(CHIETKHAU, 0), NVL(DATHANHTOAN, 0)
+    INTO V_GIAMGIA, V_CHIETKHAU, V_THANHTOAN
+    FROM USER_BANHANG.HOADONBAN
+    WHERE MAHDB = :NEW.MAHDB;
+
+    SELECT COUNT(*), NVL(SUM(NVL(DONGIA, 0) * NVL(SOLUONG, 0)
+                           * (1 - NVL(GIAMGIA, 0) / 100)), 0)
+    INTO V_COUNT, V_TIENHANG
+    FROM USER_BANHANG.CHITIETHOADONBAN
+    WHERE MAHDB = :NEW.MAHDB;
+
+    IF V_COUNT = 0 THEN
+        RAISE_APPLICATION_ERROR(-20031, 'Hoa don chua co chi tiet de tinh COD.');
+    END IF;
+
+    :NEW.COD := ROUND(GREATEST(0,
+        V_TIENHANG * (1 - V_GIAMGIA / 100 - V_CHIETKHAU / 100)
+        + NVL(:NEW.PHITHUHO, 0)
+        + NVL(:NEW.PHIVANCHUYEN, 0)
+        - V_THANHTOAN
+    ), 2);
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20030, 'Khong tim thay hoa don de tinh COD.');
+END;
+/
+
+-- ============================================================================
+-- KIEM TRA BIEN DICH 10 NGHIEP VU VA 2 TRIGGER
+-- ============================================================================
+
+SET SERVEROUTPUT ON
+SET DEFINE OFF
+WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
+
+SELECT OWNER, NAME, TYPE, LINE, POSITION, TEXT
+FROM DBA_ERRORS
+WHERE OWNER IN ('USER_BANHANG', 'USER_GIAOHANG')
+ORDER BY OWNER, NAME, SEQUENCE;
+
+DECLARE
+    V_COUNT PLS_INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO V_COUNT
+    FROM DBA_OBJECTS
+    WHERE STATUS = 'VALID'
+      AND (OWNER, OBJECT_NAME, OBJECT_TYPE) IN (
+            ('USER_BANHANG', 'DOANHTHUNGAY', 'FUNCTION'),
+            ('USER_BANHANG', 'TONGCK', 'FUNCTION'),
+            ('USER_BANHANG', 'TIMKIEM', 'PROCEDURE'),
+            ('USER_BANHANG', 'HANGCHAY', 'PROCEDURE'),
+            ('USER_BANHANG', 'KIEMHANG', 'PROCEDURE'),
+            ('USER_BANHANG', 'SOHANG', 'PROCEDURE'),
+            ('USER_BANHANG', 'TTDH', 'PROCEDURE'),
+            ('USER_BANHANG', 'CUOINGAY', 'PROCEDURE'),
+            ('USER_BANHANG', 'GIAO', 'PROCEDURE'),
+            ('USER_BANHANG', 'GIAM', 'PROCEDURE'),
+            ('USER_BANHANG', 'CAPNHAT', 'TRIGGER'),
+            ('USER_GIAOHANG', 'UPCOD', 'TRIGGER')
+      );
+    IF V_COUNT <> 12 THEN
+        RAISE_APPLICATION_ERROR(-20040, 'Can du 12 doi tuong PL/SQL VALID. Xem DBA_ERRORS.');
+    END IF;
+    DBMS_OUTPUT.PUT_LINE('PASS: 2 functions, 8 procedures and 2 business triggers are VALID.');
+END;
+/
+
+SELECT OWNER, TRIGGER_NAME, STATUS
+FROM DBA_TRIGGERS
+WHERE (OWNER = 'USER_BANHANG' AND TRIGGER_NAME = 'CAPNHAT')
+   OR (OWNER = 'USER_GIAOHANG' AND TRIGGER_NAME = 'UPCOD');
+
+ALTER TRIGGER USER_BANHANG.CAPNHAT ENABLE;
+ALTER TRIGGER USER_GIAOHANG.UPCOD ENABLE;
