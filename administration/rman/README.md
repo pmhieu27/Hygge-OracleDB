@@ -1,73 +1,73 @@
-# Sao lưu và phục hồi với RMAN
+# Backup and Recovery with RMAN
 
-## Mô tả
+## Overview
 
-Thư mục này chứa bộ kịch bản **Oracle RMAN (Recovery Manager)** cấp database phục vụ cấu hình, sao lưu trực tuyến (nén dạng *compressed backupset* ra đĩa) và khôi phục toàn bộ cơ sở dữ liệu.
+This directory contains database-level **Oracle RMAN (Recovery Manager)** scripts for configuration, online backups to disk as *compressed backupsets*, and full database restore and recovery.
 
-| File | Mô tả | Tham số RMAN |
+| File | Description | RMAN Parameters |
 | --- | --- | --- |
-| `configure.rman` | Cấu hình thiết bị backup mặc định (`DISK`), bật `CONTROLFILE AUTOBACKUP`, bật `BACKUP OPTIMIZATION` và thiết lập chính sách lưu giữ (`RECOVERY WINDOW`) | `&1`: thư mục backup<br>`&2`: số ngày phục hồi (ví dụ: `7`) |
-| `backup_level_0.rman` | Sao lưu nền toàn bộ database (`INCREMENTAL LEVEL 0`) kèm `ARCHIVELOG` | `&1`: thư mục backup |
-| `backup_level_1.rman` | Sao lưu tăng trưởng khác biệt (`INCREMENTAL LEVEL 1 DIFFERENTIAL`) kèm `ARCHIVELOG` | `&1`: thư mục backup |
-| `backup_archivelog.rman` | Chuyển redo log hiện tại (`ALTER SYSTEM ARCHIVE LOG CURRENT`) và sao lưu toàn bộ `ARCHIVELOG` | `&1`: thư mục backup |
-| `restore_recovery.rman` | Khôi phục `CONTROLFILE`, mount database, `RESTORE DATABASE` và `RECOVER DATABASE` | `&1`: `DBID` của database<br>`&2`: đường dẫn đầy đủ tới file backup controlfile |
+| `configure.rman` | Set the default backup device to `DISK`, enable `CONTROLFILE AUTOBACKUP` and `BACKUP OPTIMIZATION`, and configure the retention policy using a `RECOVERY WINDOW` | `&1`: backup directory<br>`&2`: recovery window in days (for example, `7`) |
+| `backup_level_0.rman` | Create a full baseline backup (`INCREMENTAL LEVEL 0`), including archived redo logs | `&1`: backup directory |
+| `backup_level_1.rman` | Create a differential incremental backup (`INCREMENTAL LEVEL 1 DIFFERENTIAL`), including archived redo logs | `&1`: backup directory |
+| `backup_archivelog.rman` | Archive the current redo log (`ALTER SYSTEM ARCHIVE LOG CURRENT`) and back up all archived redo logs | `&1`: backup directory |
+| `restore_recovery.rman` | Restore the `CONTROLFILE`, mount the database, and perform `RESTORE DATABASE` and `RECOVER DATABASE` | `&1`: database `DBID`<br>`&2`: full path to the controlfile backup piece |
 
 ---
 
-## Hướng dẫn sử dụng
+## Usage
 
-### 1. Điều kiện trước khi chạy
+### 1. Prerequisites
 
-- Kết nối RMAN bằng tài khoản có quyền **`SYSBACKUP`** hoặc **`SYSDBA`** tại **CDB root** hoặc **non-CDB**.
-- Database phải bật chế độ **`ARCHIVELOG`** để thực hiện sao lưu trực tuyến (có thể bật bằng `../archive_log.sql`).
-- Thư mục backup phải **tồn tại sẵn trên máy chủ Oracle** và có quyền ghi.
-- Sử dụng dấu gạch chéo xuôi (`/`) cho mọi đường dẫn.
-- Giá trị `&1`, `&2` được truyền trực tiếp khi gọi RMAN (các script không đọc từ `.env`).
+- Connect to RMAN with **`SYSBACKUP`** or **`SYSDBA`** privileges at the **CDB root** or in a **non-CDB** database.
+- The database must be in **`ARCHIVELOG`** mode for online backups (see `../archive_log.sql`).
+- The backup directory must **already exist on the Oracle server** and be writable by the Oracle service account.
+- Use forward slashes (`/`) in all paths.
+- Pass `&1` and `&2` directly when invoking RMAN; these scripts do not read `.env` files.
 
-### 2. Cấu hình ban đầu (chạy 1 lần)
+### 2. Initial Configuration (Run Once)
 
 ```bash
 rman target / @configure.rman "/u01/backup/hygge" 7
 ```
 
-### 3. Quy trình sao lưu định kỳ
+### 3. Regular Backup Workflow
 
-1. **Sao lưu nền Level 0** (bắt buộc có trước khi chạy Level 1):
+1. **Create a level 0 baseline backup** before running level 1 backups:
 
    ```bash
    rman target / @backup_level_0.rman "/u01/backup/hygge"
    ```
 
-2. **Sao lưu tăng trưởng Level 1 (Differential)** theo chu kỳ giữa các lần Level 0:
+2. **Run differential level 1 incremental backups** between level 0 backups:
 
    ```bash
    rman target / @backup_level_1.rman "/u01/backup/hygge"
    ```
 
-3. **Sao lưu riêng Archived Redo Log** khi cần bổ sung điểm phục hồi:
+3. **Back up archived redo logs separately** as needed to support recovery:
 
    ```bash
    rman target / @backup_archivelog.rman "/u01/backup/hygge"
    ```
 
-> **Lưu ý:** Các kịch bản sao lưu không tự động xóa bản backup cũ hay archived log; quản trị viên cần chủ động rà soát dung lượng và dọn dẹp theo chính sách retention đã cấu hình.
+> **Note:** The backup scripts do not automatically delete old backups or archived redo logs. Review disk usage and manage cleanup according to the configured retention policy.
 
-### 4. Khôi phục và phục hồi toàn bộ database
+### 4. Full Database Restore and Recovery
 
-**Điều kiện thực hiện:**
+**Prerequisites:**
 
-- Chạy trên môi trường đích cô lập, **instance đã dừng**.
-- Có sẵn `SPFILE`/`PFILE` hợp lệ, các đường dẫn datafile gốc sẵn sàng và truy cập được đầy đủ các file backup/redo cần thiết.
+- Use an isolated target environment with the **instance shut down**.
+- Have a valid `SPFILE`/`PFILE`, ensure the original datafile paths are available, and provide access to all required backup pieces and redo logs.
 
-**Các bước thực hiện:**
+**Steps:**
 
-1. Chạy kịch bản restore & recovery với `DBID` thực tế và đường dẫn file backup controlfile:
+1. Run the restore and recovery script with the actual database `DBID` and the path to the controlfile backup piece:
 
    ```bash
    rman target / @restore_recovery.rman 1234567890 "/u01/backup/hygge/ctl_c-1234567890-20261226-00.bkp"
    ```
 
-2. Sau khi `RECOVER DATABASE` hoàn tất thành công, mở database bằng lệnh thủ công:
+2. After `RECOVER DATABASE` completes successfully, open the database manually:
 
    ```sql
    ALTER DATABASE OPEN RESETLOGS;
