@@ -15,6 +15,21 @@ WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
 ALTER SESSION SET NLS_LENGTH_SEMANTICS = CHAR;
 
 SET DEFINE OFF
+-- Do not replay historical seed inserts while inventory/COD automation is active.
+DECLARE
+    V_COUNT PLS_INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO V_COUNT
+    FROM DBA_TRIGGERS
+    WHERE STATUS = 'ENABLED'
+      AND ((OWNER = 'USER_BANHANG' AND TRIGGER_NAME = 'CAPNHAT')
+        OR (OWNER = 'USER_GIAOHANG' AND TRIGGER_NAME = 'UPCOD'));
+    IF V_COUNT > 0 THEN
+        RAISE_APPLICATION_ERROR(-20041, 'Nap seed truoc khi cai PL/SQL nghiep vu.');
+    END IF;
+END;
+/
+
 @@data/01_core.sql
 @@data/02_sales.sql
 @@data/03_purchasing.sql

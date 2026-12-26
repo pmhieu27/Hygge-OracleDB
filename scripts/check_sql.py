@@ -39,13 +39,14 @@ def check():
             errors.append(f"{path.name}: unconverted prose")
         if path.parent.name == "schema" and re.search(r"^/\s*$", text, re.M):
             errors.append(f"{path.name}: SQL slash can execute a statement twice")
-        if path.parent.name == "triggers":
-            triggers = len(re.findall(r"CREATE OR REPLACE TRIGGER", text, re.I))
+        if path.parent.name in ('triggers', 'business_triggers', 'functions', 'procedures'):
+            triggers = len(re.findall(r"CREATE OR REPLACE (?:TRIGGER|FUNCTION|PROCEDURE)", text, re.I))
             terminators = len(re.findall(r"^/\s*$", text, re.M))
             if triggers != terminators:
                 errors.append(f"{path.name}: missing PL/SQL terminator")
     all_sql = "\n".join(sql.values())
-    for kind, expected in [("TABLE", 17), ("SEQUENCE", 10), ("OR REPLACE TRIGGER", 10)]:
+    for kind, expected in [("TABLE", 17), ("SEQUENCE", 10), ("OR REPLACE TRIGGER", 12),
+                           ('OR REPLACE FUNCTION', 2), ('OR REPLACE PROCEDURE', 8)]:
         count = len(re.findall(rf"^CREATE {kind}\s+", all_sql, re.M | re.I))
         if count != expected:
             errors.append(f"{kind}: expected {expected}, found {count}")
@@ -70,13 +71,16 @@ def check():
     for table, column_list in re.findall(r'REFERENCES\s+(\w+\.\w+)\s*\(([^)]+)\)', all_sql):
         if table not in tables or not set(map(str.strip, column_list.split(','))) <= tables[table]:
             errors.append(f'Unknown referenced table/columns: {table}')
+    for table, column in re.findall(r'(USER_\w+\.\w+)\.(\w+)%TYPE', all_sql):
+        if table not in tables or column not in tables[table]:
+            errors.append(f'Unknown anchored type: {table}.{column}%TYPE')
     created_spaces = set(re.findall(r'CREATE TABLESPACE (\w+)', all_sql))
     used_spaces = set(re.findall(r'(?:DEFAULT TABLESPACE|INDEX TABLESPACE|QUOTA UNLIMITED ON) "?(TBS_\w+)', all_sql))
     if not used_spaces <= created_spaces:
         errors.append(f'Undefined tablespaces: {used_spaces - created_spaces}')
     if errors:
         raise SystemExit("\n".join(errors))
-    print(f"PASS: {len(files)} SQL files, 17 tables, 10 sequences, 10 triggers, "
+    print(f"PASS: {len(files)} SQL files, 17 tables, 10 sequences, 12 triggers, 2 functions, 8 procedures, "
           f"{sum(actual.values())} seed inserts; static structure and formatting checked. "
           'Oracle compilation still requires a test database.')
 

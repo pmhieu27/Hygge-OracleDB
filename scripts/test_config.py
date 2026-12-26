@@ -27,6 +27,20 @@ class ConfigurationTests(unittest.TestCase):
         self.config['USER_CORE_PASSWORD'] = ''
         self.assertIn('@sql/seed.sql', build_input(self.config, 'seed'))
 
+    def test_plsql_demo_values_are_escaped_and_validated(self):
+        self.config.update(PLSQL_BRANCH_ID='CNSG01', PLSQL_REPORT_DATE='01-01-2000',
+                           PLSQL_STOCK_THRESHOLD='20', PLSQL_CUSTOMER_PHONE='0000-000-000',
+                           PLSQL_SHIPPING_STATUS="Test's status")
+        text = build_input(self.config, 'plsql-demo')
+        self.assertIn("Test''s status", text)
+        self.assertIn('@sql/plsql/demo.sql', text)
+        self.config['PLSQL_REPORT_DATE'] = '31-02-2000'
+        with self.assertRaises(ValueError):
+            build_input(self.config, 'plsql-demo')
+
+    def test_plsql_install_does_not_need_demo_values(self):
+        self.assertIn('@sql/install_plsql.sql', build_input(self.config, 'plsql'))
+
     def test_missing_required_values_and_injection_rejected(self):
         for key, value in [('USER_CORE_PASSWORD', ''), ('ORACLE_HOST', 'localhost\nHOST x'),
                            ('ORACLE_ADMIN_PASSWORD', 'bad"password'),

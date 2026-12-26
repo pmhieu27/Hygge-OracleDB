@@ -3,6 +3,7 @@ import argparse
 import os
 import re
 import subprocess
+from datetime import datetime
 
 from project_config import ROOT, client, oracle_path, password, pattern_value, read_env, required
 
@@ -12,6 +13,10 @@ ACTIONS = {
     'verify': 'sql/verify.sql',
     'preflight': 'backup/sql/preflight.sql',
     'configure-fra': 'backup/sql/configure_fra.sql',
+    'plsql': 'sql/install_plsql.sql',
+    'plsql-verify': 'sql/plsql/verify.sql',
+    'plsql-demo': 'sql/plsql/demo.sql',
+    'plsql-test': 'sql/plsql/smoke_test.sql',
 }
 
 
@@ -41,6 +46,20 @@ def build_input(config, action):
     if action == 'configure-fra':
         definitions['fra_dir'] = oracle_path(config, 'ORACLE_FRA_DIRECTORY')
         definitions['fra_size'] = pattern_value(config, 'ORACLE_FRA_SIZE', r'[1-9][0-9]*[KMG]')
+    if action == 'plsql-demo':
+        definitions['pl_branch'] = pattern_value(config, 'PLSQL_BRANCH_ID', r'[A-Za-z0-9_]{1,10}')
+        date_text = pattern_value(config, 'PLSQL_REPORT_DATE', r'[0-9]{2}-[0-9]{2}-[0-9]{4}')
+        try:
+            datetime.strptime(date_text, '%d-%m-%Y')
+        except ValueError:
+            raise ValueError('PLSQL_REPORT_DATE must be a valid DD-MM-YYYY date') from None
+        definitions['pl_date'] = date_text
+        definitions['pl_stock'] = pattern_value(config, 'PLSQL_STOCK_THRESHOLD', r'[0-9]{1,4}')
+        definitions['pl_phone'] = pattern_value(config, 'PLSQL_CUSTOMER_PHONE', r'[0-9]{4}-[0-9]{3}-[0-9]{3}')
+        status = required(config, 'PLSQL_SHIPPING_STATUS')
+        if len(status) > 20 or any(char in status for char in ('"', '&')):
+            raise ValueError('Invalid PLSQL_SHIPPING_STATUS (max 20 characters, no double quotes or ampersands)')
+        definitions['pl_status'] = status.replace("'", "''")
     lines.extend(f'DEFINE {key} = "{value}"' for key, value in definitions.items())
     lines.extend([f'@{ACTIONS[action]}', 'EXIT SUCCESS'])
     return '\n'.join(lines) + '\n'

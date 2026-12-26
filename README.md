@@ -24,7 +24,7 @@ Một hệ thống bán lẻ đa chi nhánh cần liên kết thông tin khách 
 - **Nhập hàng:** quản lý nhà cung cấp, hóa đơn nhập, số lượng và đơn giá nhập theo từng mặt hàng.
 - **Giao hàng:** liên kết phiếu vận đơn với hóa đơn bán và đối tác vận chuyển; lưu trạng thái giao, thời gian giao, phí vận chuyển và các khoản thu hộ.
 
-Phạm vi hiện tại là tầng cơ sở dữ liệu và các script thực hành. Repository chưa có giao diện, API hoặc quy trình tự động cập nhật tồn kho khi phát sinh hóa đơn.
+Phạm vi hiện tại là tầng cơ sở dữ liệu và các script thực hành. Repository chưa có giao diện hoặc API. Module PL/SQL bổ sung tự động điều chỉnh tồn kho khi thay đổi chi tiết hóa đơn bán và tính COD khi thêm phiếu vận đơn.
 
 ## Kiến trúc dữ liệu
 
@@ -77,6 +77,19 @@ Phần thực hành tồn kho minh họa vấn đề **lost update** và cách s
 
 Repository hiện có script của **session 2** từ bài gốc. Cần bổ sung và phối hợp session 1 để tái hiện đầy đủ kịch bản hai giao dịch; không chạy toàn bộ file như một bài kiểm thử tự động. Xem [hướng dẫn mô phỏng](examples/concurrency/README.md).
 
+### Lập trình PL/SQL nghiệp vụ
+
+Module bổ sung theo mục 4.2 của báo cáo gồm **2 function**, **8 procedure** và **2 trigger nghiệp vụ**, bên cạnh 10 trigger sinh mã. Các routine hỗ trợ báo cáo doanh thu/chiết khấu, hàng bán chạy, hàng cần nhập và tra cứu vận chuyển. Trigger CAPNHAT điều chỉnh tồn kho khi thay đổi chi tiết hóa đơn; UPCOD tính tiền thu hộ khi tạo vận đơn.
+
+```powershell
+# Sau khi đã tạo cấu trúc và nạp seed:
+python scripts/run_database.py plsql
+python scripts/run_database.py plsql-verify
+python scripts/run_database.py plsql-demo
+```
+
+Tham số demo được đặt trong `.env`. Module có script kiểm tra biên dịch và kiểm thử giao dịch với ROLLBACK; chưa xác minh thực thi trên Oracle trong phiên bổ sung. Xem [tài liệu PL/SQL](docs/plsql.md) để biết điều kiện sử dụng, quy tắc tính và giới hạn.
+
 ### Sao lưu và phục hồi với RMAN
 
 Bổ sung chiến lược theo Chương 5 của báo cáo dự án: **Level 0 hằng tuần**, **Level 1 differential từ thứ Hai đến thứ Bảy** và **archivelog mỗi 4 giờ**, với recovery window 7 ngày và controlfile autobackup.
@@ -97,6 +110,8 @@ Python được sử dụng cho công cụ kiểm tra tĩnh; script SQL kiểm t
 Hygge-OracleDB/
 ├── sql/
 │   ├── install.sql          # Khởi tạo cấu trúc và đối tượng database
+│   ├── install_plsql.sql    # Cài routine và trigger nghiệp vụ sau seed
+│   ├── plsql/               # Functions, procedures, business triggers và kiểm thử
 │   ├── seed.sql             # Nạp dữ liệu theo thứ tự phụ thuộc
 │   ├── verify.sql           # Kiểm tra trạng thái đối tượng và số bản ghi
 │   ├── setup/               # Tablespace, user và quyền

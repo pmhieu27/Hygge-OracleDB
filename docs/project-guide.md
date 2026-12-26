@@ -161,3 +161,15 @@ Kiểm tra tĩnh xác nhận định dạng, đường dẫn include, ngoặc/ch
 RMAN có chế độ CHECKSYNTAX không kết nối target. SQL/PLSQL cần schema và quyền thực tế để biên dịch đầy đủ trên Oracle; chưa chạy DDL, seed, backup hay restore trên database trong đợt chỉnh sửa này. Các trường mật khẩu/dịch vụ còn trống phải được điền trước khi kiểm thử tích hợp.
 
 Kết quả đợt kiểm tra: 21 file SQL đúng quy ước; 17 bảng, 10 sequence, 10 trigger và 285 INSERT; 7 kiểm thử cấu hình đạt; 8 file RMAN qua CHECKSYNTAX trên RMAN 19.3. SQL*Plus đã được thử truyền DEFINE bằng dữ liệu giả khi chưa kết nối database.
+
+## 7. Module PL/SQL nghiệp vụ
+
+Module được cài riêng sau seed bằng `python scripts/run_database.py plsql`. Xem [danh sách function/procedure/trigger, đầu vào và kiểm thử](plsql.md).
+
+- `sql/install_plsql.sql`: cấp quyền, tạo đối tượng, kiểm tra compilation rồi bật trigger.
+- `sql/plsql/functions/`: DOANHTHUNGAY và TONGCK.
+- `sql/plsql/procedures/`: 8 nghiệp vụ báo cáo/tra cứu.
+- `sql/plsql/business_triggers/`: CAPNHAT và UPCOD.
+- `sql/plsql/verify.sql`, `demo.sql`, `smoke_test.sql`: kiểm tra runtime, ví dụ chỉ đọc và kiểm thử có rollback.
+
+Các biến `PLSQL_BRANCH_ID`, `PLSQL_REPORT_DATE`, `PLSQL_STOCK_THRESHOLD`, `PLSQL_SHIPPING_STATUS`, `PLSQL_CUSTOMER_PHONE` trong `.env` chỉ bắt buộc cho action `plsql-demo`; cài module không cần những biến này. Các số lượng và kết quả kiểm tra ở mục 6 mô tả đợt format trước khi thêm module; kiểm tra hiện tại tính thêm 2 function, 8 procedure và 2 trigger nghiệp vụ.

@@ -48,9 +48,10 @@ def format_sql(path, text):
         if re.fullmatch(r'-- ={12,}', line):
             lines.append(line)
         elif line.lstrip().startswith('--'):
+            indent = line[:len(line) - len(line.lstrip())]
             title = line.strip().lstrip('-').strip().strip('-/').strip()
             if title:
-                lines.append(f'-- ----------- {title} -----------' if re.fullmatch(r'[A-Z][A-Z0-9_]*', title) else '-- ' + title)
+                lines.append(indent + (f'-- ----------- {title} -----------' if re.fullmatch(r'[A-Z][A-Z0-9_]*', title) else '-- ' + title))
         else:
             lines.append(line)
     text = '\n'.join(lines)
