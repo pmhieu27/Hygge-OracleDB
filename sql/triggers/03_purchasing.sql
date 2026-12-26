@@ -1,44 +1,48 @@
---////////////////////////////////////////////////////////////////////--
---------------------------CREATE SEQUENCE & TRIGGER (USER_NHAPHANG)----------
+-- File: sql/triggers/03_purchasing.sql
+-- Purpose: Module: create sequences and row-level ID triggers.
 
--- HOADONNHAP
+-- ============================================================================
+-- SEQUENCE VA TRIGGER SINH MA: 03_PURCHASING
+-- ============================================================================
+
+-- ----------- HOADONNHAP -----------
 CREATE SEQUENCE USER_NHAPHANG.HDN_SEQ
-INCREMENT BY 1
-START WITH 1
-NOMAXVALUE
-NOCACHE
-NOCYCLE;
+    INCREMENT BY 1
+    START WITH 1
+    NOMAXVALUE
+    NOCACHE
+    NOCYCLE;
 
 CREATE OR REPLACE TRIGGER USER_NHAPHANG.HDN_MAHDN_TRG
 BEFORE INSERT ON USER_NHAPHANG.HOADONNHAP
 FOR EACH ROW
 DECLARE
-    v_nextid NUMBER;
+    V_NEXTID NUMBER;
 BEGIN
     IF INSERTING AND :NEW.MAHDN IS NULL THEN
-        SELECT USER_NHAPHANG.HDN_SEQ.NEXTVAL INTO v_nextid FROM SYS.DUAL;
-        :NEW.MAHDN := 'HDN' || LPAD(v_nextid, 6, '0');
+        SELECT USER_NHAPHANG.HDN_SEQ.NEXTVAL INTO V_NEXTID FROM SYS.DUAL;
+        :NEW.MAHDN := 'HDN' || LPAD(V_NEXTID, 6, '0');
     END IF;
 END;
 /
 
--- NHACUNGCAP
+-- ----------- NHACUNGCAP -----------
 CREATE SEQUENCE USER_NHAPHANG.NCC_SEQ
-INCREMENT BY 1
-START WITH 1
-NOMAXVALUE
-NOCACHE
-NOCYCLE;
+    INCREMENT BY 1
+    START WITH 1
+    NOMAXVALUE
+    NOCACHE
+    NOCYCLE;
 
 CREATE OR REPLACE TRIGGER USER_NHAPHANG.NCC_MANCC_TRG
 BEFORE INSERT ON USER_NHAPHANG.NHACUNGCAP
 FOR EACH ROW
 DECLARE
-    v_nextid NUMBER;
+    V_NEXTID NUMBER;
 BEGIN
     IF INSERTING AND :NEW.MANCC IS NULL THEN
-        SELECT USER_NHAPHANG.NCC_SEQ.NEXTVAL INTO v_nextid FROM SYS.DUAL;
-        :NEW.MANCC := 'NCC' || LPAD(v_nextid, 4, '0');
+        SELECT USER_NHAPHANG.NCC_SEQ.NEXTVAL INTO V_NEXTID FROM SYS.DUAL;
+        :NEW.MANCC := 'NCC' || LPAD(V_NEXTID, 4, '0');
     END IF;
 END;
 /

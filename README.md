@@ -109,74 +109,39 @@ Hygge-OracleDB/
 └── docs/                    # Đối chiếu mã nguồn và số bản ghi dự kiến
 ```
 
-## Cấu hình môi trường
+## Cấu hình và chạy dự án
 
-Sao chép file mẫu và điều chỉnh theo máy chủ Oracle:
+Toàn bộ cấu hình kết nối, mật khẩu, vị trí datafile, dung lượng tablespace, backup và phục hồi được quản lý tại **`.env`** ở thư mục gốc. File này không được đưa lên Git; [.env.example](.env.example) chứa các biến cần điền và không có mật khẩu thật.
+
+Xem [hướng dẫn cấu hình và nhiệm vụ từng file](docs/project-guide.md) để biết giá trị bắt buộc cho từng thao tác. Các trường cần điền trước khi cài đặt gồm Oracle Home, host/port, dịch vụ PDB, tài khoản/mật khẩu quản trị, thư mục datafile và mật khẩu của bốn schema.
+
+Chuẩn bị Oracle Database (hướng tới 19c), SQL*Plus và Python 3. File SQL dùng UTF-8; bộ chạy đặt NLS_LANG phù hợp. Tài khoản quản trị PDB phải có quyền tạo tablespace/user, đối tượng liên schema và đọc các view DBA cần thiết. Thư mục datafile trên máy chủ Oracle phải tồn tại và tài khoản dịch vụ có quyền ghi.
 
 ```powershell
+# Chỉ sao chép nếu chưa có .env; sau đó chỉnh giá trị trong file.
 Copy-Item .env.example .env
+
+# Kiểm tra cấu hình, chưa kết nối database.
+python scripts/run_database.py install --check-config
+
+# Chạy trên PDB thử nghiệm mới sau khi đã điền cấu hình.
+python scripts/run_database.py install
+python scripts/run_database.py seed
+python scripts/run_database.py verify
 ```
 
-Nếu đã có `.env`, sửa trực tiếp file hiện tại để giữ cấu hình. `.env` được Git bỏ qua; repository chỉ lưu [.env.example](.env.example).
+Bộ chạy truyền cấu hình qua stdin của SQL*Plus; mật khẩu không được ghi vào argv hoặc file SQL trung gian. Các file SQL là module được gọi theo đúng thứ tự, không tự đọc `.env` khi mở trực tiếp trong SQL Developer. `install.sql` không còn yêu cầu nhập bằng `ACCEPT`.
 
-| Biến | Ý nghĩa | Được sử dụng bởi |
-| --- | --- | --- |
-| `ORACLE_HOME` | Thư mục Oracle Home, chứa `bin/rman.exe` | Script backup |
-| `ORACLE_SID` | SID của instance/CDB, không phải tên dịch vụ PDB | Script backup |
-| `BACKUP_DIRECTORY` | Thư mục backup có sẵn trên máy chủ Oracle | Script backup |
-| `RMAN_RETENTION_DAYS` | Recovery window, mặc định 7 ngày | Mode `configure` |
-| `ORACLE_HOST`, `ORACLE_PORT` | Máy chủ và cổng listener | Tham chiếu khi kết nối |
-| `ORACLE_SERVICE_NAME` | Tên dịch vụ PDB chứa Hygge | Tham chiếu khi kết nối |
-| `ORACLE_ADMIN_USER` | Tài khoản quản trị, ví dụ `system` | Tham chiếu khi kết nối |
-| `ORACLE_DATAFILE_DIRECTORY` | Thư mục datafile trên máy chủ | Tham chiếu khi chạy cài đặt |
+**Các script không hỗ trợ chạy lặp trên cấu trúc có sẵn.** DDL Oracle tự commit; rollback không xóa các đối tượng đã tạo nếu cài đặt lỗi giữa chừng.
 
-Script backup tự đọc `.env` ở thư mục gốc repository:
+Backup tiếp tục dùng PowerShell, với các giá trị đọc từ cùng `.env`:
 
 ```powershell
 .\backup\run-backup.ps1 -Mode configure -CheckSyntax
 .\backup\run-backup.ps1 -Mode level0
 ```
 
-Lệnh thứ nhất chỉ kiểm tra cú pháp, lệnh thứ hai thực hiện backup. Để áp dụng recovery window hoặc cấu hình autobackup, chạy mode `configure` không có `-CheckSyntax` sau khi kiểm tra môi trường. Sửa số ngày trong `.env` chưa tự thay đổi cấu hình RMAN đã lưu.
-
-Thứ tự ưu tiên: **tham số truyền trực tiếp → `.env` → biến môi trường của tiến trình**; riêng số ngày mặc định là 7 nếu chưa được đặt. Có thể chọn file khác bằng `-EnvFile`. File cấu hình dùng `KEY=VALUE`, hỗ trợ dấu nháy đơn/kép bao quanh giá trị; không thực thi lệnh, không thay biến và không hỗ trợ comment cuối dòng.
-
-SQL*Plus/SQL Developer và các file SQL không tự đọc `.env`. Các biến kết nối/cài đặt trong bảng là thông tin tham chiếu; mật khẩu quản trị và mật khẩu schema vẫn được nhập tương tác. RMAN dùng xác thực hệ điều hành qua `target /`.
-
-## Cài đặt và chạy
-
-### Điều kiện chuẩn bị
-
-- Oracle Database với PDB thử nghiệm trống; cú pháp của dự án hướng tới Oracle 19c.
-- SQL\*Plus hoặc SQL Developer ở chế độ **Run Script (F5)**.
-- Tài khoản quản trị, ví dụ `SYSTEM`, có quyền tạo tablespace, user, đối tượng liên schema, cấp quyền `REFERENCES` và đọc `DBA_OBJECTS`/`DBA_ERRORS`.
-- Thư mục datafile tồn tại trên **máy chủ Oracle** và tài khoản dịch vụ Oracle có quyền ghi.
-- Database và client hỗ trợ tiếng Việt. File SQL dùng UTF-8; với SQL\*Plus trên Windows, có thể đặt `NLS_LANG=.AL32UTF8` trước khi mở client.
-
-### Các bước thực hiện
-
-Clone repository và chuyển vào thư mục dự án:
-
-```bash
-git clone https://github.com/pmhieu27/Hygge-OracleDB.git
-cd Hygge-OracleDB
-sqlplus /nolog
-```
-
-Trong SQL\*Plus, kết nối trực tiếp vào PDB và chạy lần lượt:
-
-```sql
-CONNECT system@localhost:1521/TEN_DICH_VU_PDB
-@sql/install.sql
-@sql/seed.sql
-@sql/verify.sql
-```
-
-Thay host, port và tên dịch vụ bằng cấu hình thực tế. Client hỏi mật khẩu quản trị khi kết nối. `install.sql` tiếp tục yêu cầu thư mục datafile và mật khẩu cho bốn schema.
-
-Ví dụ thư mục datafile: `D:/app/oracle/oradata/NHOM1HYGGE`, không có dấu `/` cuối. Đường dẫn không chứa dấu nháy đơn hoặc `&`; mật khẩu nhập qua script không chứa dấu nháy kép hoặc `&`. Các đường dẫn `@@` bên trong script được tính theo thư mục của script.
-
-**Lưu ý:** Bộ script dành cho lần cài đặt mới, không hỗ trợ chạy lặp trên dữ liệu đã tồn tại. DDL trong Oracle tự commit; rollback không xóa các đối tượng đã được tạo nếu quá trình cài đặt thất bại giữa chừng. Cần xử lý nguyên nhân và chuẩn bị lại môi trường thử nghiệm trước khi chạy lại.
+Lệnh đầu chỉ kiểm tra cú pháp, lệnh sau chạy backup thật khi môi trường đã sẵn sàng. Xem [hướng dẫn backup/recovery](docs/backup-recovery.md) trước khi vận hành hoặc phục hồi.
 
 ## Truy vấn minh họa
 
@@ -213,4 +178,16 @@ Chạy kiểm tra tĩnh với Python 3, không cần thư viện ngoài:
 python scripts/check_sql.py
 ```
 
-Sau khi cài đặt và nạp dữ liệu, chạy `@sql/verify.sql`. Script báo lỗi nếu có đối tượng `INVALID` hoặc số bản ghi khác kỳ vọng; tổng dữ liệu dự kiến là **285 bản ghi**. Xem [số bản ghi theo từng bảng](docs/seed-counts.md).
+Sau khi cài đặt và nạp dữ liệu, chạy `python scripts/run_database.py verify`. Script báo lỗi nếu có đối tượng `INVALID` hoặc số bản ghi khác kỳ vọng; tổng dữ liệu dự kiến là **285 bản ghi**. Xem các số bản ghi kỳ vọng trong [sql/verify.sql](sql/verify.sql).
+
+## Quy ước mã nguồn
+
+SQL dùng 4 dấu cách để thụt dòng, căn thẳng tên cột/kiểu dữ liệu/ràng buộc, keyword viết hoa và giữ nguyên giá trị chuỗi. Tiêu đề lớn dùng khung `=`, phần nhỏ dùng gạch ngang. Mỗi file cài đặt có chú thích nhiệm vụ ở đầu file.
+
+```powershell
+python scripts/format_sql.py --check
+python scripts/check_sql.py
+python scripts/test_config.py
+```
+
+Chi tiết về định dạng, đầu vào và luồng chạy: [docs/project-guide.md](docs/project-guide.md).

@@ -1,3 +1,10 @@
+-- File: sql/seed.sql
+-- Purpose: Entry point: insert the sample data in dependency order, then commit.
+
+-- ============================================================================
+-- DU LIEU MAU: NAP THEO THU TU PHU THUOC
+-- ============================================================================
+
 SET ECHO OFF
 SET VERIFY OFF
 SET DEFINE ON
