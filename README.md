@@ -2,7 +2,7 @@
 
 Relational database design and business logic development using SQL and PL/SQL on **Oracle Database 19c**. The system manages products, customers, branch inventory, purchasing, multichannel sales, and shipping, with business reports, concurrent transaction demonstrations, and backup/recovery scripts.
 
-## Technology and Environment
+## 1. Technology and Environment
 
 | Component           | Technology                       |
 | ------------------- | -------------------------------- |
@@ -11,7 +11,7 @@ Relational database design and business logic development using SQL and PL/SQL o
 | Development Tools   | Oracle SQL Developer, SQL\*Plus  |
 | Backup and Recovery | RMAN, ARCHIVELOG, Flashback Drop |
 
-## Database Design
+## 2. Database Design
 
 ![Hygge database relationship diagram](docs/database_schema.png)
 
@@ -24,7 +24,7 @@ The database contains **17 tables across 4 schemas**, with 4 business tablespace
 | `USER_NHAPHANG` |   3    | Suppliers, purchase invoices, and invoice line items            |
 | `USER_GIAOHANG` |   2    | Shipping partners and shipment records                          |
 
-### Table Catalog
+### 2.1. Table Catalog
 
 | Schema          | Table               | Primary Key            | Purpose                                                |
 | --------------- | ------------------- | ---------------------- | ------------------------------------------------------ |
@@ -46,7 +46,7 @@ The database contains **17 tables across 4 schemas**, with 4 business tablespace
 | `USER_GIAOHANG` | `DOITACGIAOHANG`    | `MADTGH`               | Shipping partner details                               |
 | `USER_GIAOHANG` | `PHIEUVANDON`       | `MAVANDON`             | Delivery status, fees, and cash on delivery (COD)      |
 
-## Key Components
+## 3. Key Components
 
 - **Schemas and Constraints:** 17 primary keys, 18 foreign keys, `CHECK` and `UNIQUE` constraints, and direct cross-schema privilege grants.
 - **Indexes and Sample Data:** 10 additional indexes for lookups and joins, alongside primary-key and unique-constraint indexes; 285 sample records.
@@ -64,7 +64,7 @@ The database contains **17 tables across 4 schemas**, with 4 business tablespace
 
 The transaction scripts demonstrate **Lost Update** and row locking with `SELECT FOR UPDATE`. Administration scripts cover **ARCHIVELOG**, RMAN **level 0** and **differential level 1** backups, archived redo log backups, full database restore/recovery, and **Flashback Drop**.
 
-## 📂 Project Structure
+## 4. 📂 Project Structure
 
 ```text
 Hygge OracleDB/
@@ -92,7 +92,7 @@ Hygge OracleDB/
     └── flashback/                # Recover a dropped table from the recycle bin
 ```
 
-## Deployment Order
+## 5. Deployment Order
 
 Initialize **new schemas** using a DBA account connected to the target PDB. Use SQL\*Plus or **Run Script** mode in SQL Developer.
 
