@@ -1,39 +1,107 @@
-# Hygge Oracle Database
+# Hệ thống quản lý chuỗi siêu thị Hygge (Oracle Database)
 
-Cơ sở dữ liệu quản lý chuỗi siêu thị, bao quát hàng hóa, tồn kho theo chi nhánh, nhập hàng, bán hàng và giao vận. Dự án tập trung vào thiết kế dữ liệu quan hệ, lập trình PL/SQL và quản trị Oracle Database.
+Thiết kế cơ sở dữ liệu quan hệ và xây dựng xử lý nghiệp vụ bằng SQL, PL/SQL trên **Oracle Database 19c**. Hệ thống quản lý hàng hóa, khách hàng, tồn kho theo chi nhánh, nhập hàng, bán hàng đa kênh và giao vận; kèm báo cáo kinh doanh, mô phỏng giao dịch đồng thời và kịch bản sao lưu/phục hồi.
 
-**Công nghệ:** Oracle Database 19c · SQL · PL/SQL · RMAN · Oracle SQL Developer
+## Công nghệ và môi trường
 
-## Điểm nổi bật
+| Thành phần                | Công nghệ                        |
+| ------------------------- | -------------------------------- |
+| Hệ quản trị cơ sở dữ liệu | Oracle Database 19c              |
+| Ngôn ngữ                  | SQL, PL/SQL                      |
+| Công cụ làm việc          | Oracle SQL Developer, SQL\*Plus  |
+| Sao lưu và phục hồi       | RMAN, ARCHIVELOG, Flashback Drop |
 
-- **17 bảng trong 4 schema**, tổ chức trên 5 tablespace; có khóa chính, khóa ngoại, ràng buộc dữ liệu và index.
-- **285 bản ghi mẫu**, 10 sequence và 10 trigger tự sinh mã.
-- **2 function, 8 procedure và 2 trigger nghiệp vụ**: báo cáo doanh thu, tra cứu đơn hàng, cập nhật tồn kho và tính tiền COD.
-- Báo cáo tồn kho, bán hàng, khách hàng, nhà cung cấp và hiệu quả giao vận.
-- Mô phỏng Lost Update trên hai session và xử lý bằng khóa dòng; bổ sung ARCHIVELOG, RMAN và Flashback Drop.
+## Thiết kế cơ sở dữ liệu
 
-## Cấu trúc dự án
+![Sơ đồ ERD hệ thống Hygge](docs/database_schema.png)
 
-| Thư mục | Nội dung |
-| --- | --- |
-| `docs/` | ERD và bản thiết kế cơ sở dữ liệu dạng PDF |
-| `sql/` | 7 file tạo tablespace, user, bảng, quyền, index, sequence và dữ liệu mẫu |
-| `plsql/` | Trigger sinh mã, function, procedure và trigger nghiệp vụ |
-| `reports/` | Truy vấn tồn kho theo chi nhánh và báo cáo kinh doanh |
-| `transactions/` | Hai session minh họa tranh chấp cập nhật và khóa dòng |
-| `administration/` | ARCHIVELOG, sao lưu/phục hồi RMAN và Flashback Drop |
-| `screenshots/` | Sơ đồ thiết kế và ảnh kết quả minh họa |
+Dữ liệu được tổ chức thành **17 bảng trong 4 schema**, với 4 tablespace nghiệp vụ và `TBS_INDEX` dành cho chỉ mục.
 
-## Thiết kế và minh họa
+| Schema          | Số bảng | Phạm vi quản lý                                                |
+| --------------- | :-----: | -------------------------------------------------------------- |
+| `USER_CORE`     |    9    | Khách hàng, nhân viên, chi nhánh, danh mục hàng hóa và tồn kho |
+| `USER_BANHANG`  |    3    | Kênh bán, hóa đơn bán và chi tiết hóa đơn bán                  |
+| `USER_NHAPHANG` |    3    | Nhà cung cấp, hóa đơn nhập và chi tiết hóa đơn nhập            |
+| `USER_GIAOHANG` |    2    | Đối tác giao hàng và phiếu vận đơn                             |
 
-[Bản thiết kế database](docs/database-design.pdf) · [ERD](docs/erd.png) · [Sơ đồ quan hệ](screenshots/database_schema.png) · [Báo cáo tồn kho](screenshots/inventory_report.png) · [Kết quả trigger](screenshots/trigger_execution.png)
+### Danh mục bảng
 
-Các hình mô tả thiết kế và kết quả minh họa; cấu trúc triển khai hiện tại được trình bày trong các file SQL và bản PDF.
+| Schema          | Bảng                | Khóa chính             | Nội dung                                  |
+| --------------- | ------------------- | ---------------------- | ----------------------------------------- |
+| `USER_CORE`     | `NHOMKHACH`         | `MANHOMKH`             | Nhóm và ưu đãi khách hàng                 |
+| `USER_CORE`     | `KHACHHANG`         | `MAKH`                 | Thông tin, nhóm và điểm khách hàng        |
+| `USER_CORE`     | `CHUCVU`            | `MACHUCVU`             | Danh mục chức vụ                          |
+| `USER_CORE`     | `CHINHANH`          | `MACHINHANH`           | Danh mục chi nhánh                        |
+| `USER_CORE`     | `NHANVIEN`          | `MANV`                 | Nhân viên, chức vụ và chi nhánh           |
+| `USER_CORE`     | `NHOMHANG`          | `MANHOMHANG`           | Nhóm hàng hóa                             |
+| `USER_CORE`     | `THUONGHIEU`        | `MATHUONGHIEU`         | Danh mục thương hiệu                      |
+| `USER_CORE`     | `HANGHOA`           | `MAHANG`               | Thuộc tính và giá bán hàng hóa            |
+| `USER_CORE`     | `HANG_CHINHANH`     | `MAHANG`, `MACHINHANH` | Tồn kho, vị trí và giảm giá tại chi nhánh |
+| `USER_BANHANG`  | `KENHBAN`           | `MAKENHBAN`            | Danh mục kênh bán                         |
+| `USER_BANHANG`  | `HOADONBAN`         | `MAHDB`                | Thông tin đầu hóa đơn bán                 |
+| `USER_BANHANG`  | `CHITIETHOADONBAN`  | `MAHDB`, `MAHANG`      | Số lượng, đơn giá và giảm giá từng hàng   |
+| `USER_NHAPHANG` | `NHACUNGCAP`        | `MANCC`                | Thông tin nhà cung cấp                    |
+| `USER_NHAPHANG` | `HOADONNHAP`        | `MAHDN`                | Thông tin đầu hóa đơn nhập                |
+| `USER_NHAPHANG` | `CHITIETHOADONNHAP` | `MAHDN`, `MAHANG`      | Số lượng và đơn giá nhập                  |
+| `USER_GIAOHANG` | `DOITACGIAOHANG`    | `MADTGH`               | Thông tin đơn vị giao hàng                |
+| `USER_GIAOHANG` | `PHIEUVANDON`       | `MAVANDON`             | Trạng thái giao, phí và COD               |
 
-## Ghi chú kỹ thuật
+## Các thành phần chính
 
-Thứ tự khởi tạo: SQL **01–06** → **auto_id_triggers** → SQL **07** → **functions** → **procedures** → **business_triggers**. File 04 cấp quyền và bổ sung khóa ngoại sau khi các bảng đã tồn tại. Các file quản trị và giao dịch là kịch bản riêng, không thuộc luồng khởi tạo.
+- **Schema và ràng buộc:** 17 khóa chính, 18 khóa ngoại, các ràng buộc `CHECK`, `UNIQUE` và quyền truy cập chéo schema được cấp trực tiếp.
+- **Index và dữ liệu mẫu:** 10 index bổ sung phục vụ tra cứu/JOIN, ngoài index cho khóa chính và unique; 285 bản ghi mẫu.
+- **Sinh mã tự động:** 10 sequence và 10 trigger `BEFORE INSERT`.
+- **Báo cáo SQL:** tồn kho theo chi nhánh, doanh thu, hàng bán chạy, khách hàng, nhà cung cấp và hiệu quả giao vận.
 
-Đường dẫn datafile và mật khẩu được nhập tại file SQL tương ứng; tham số backup được mô tả trong thư mục RMAN. `.env` cục bộ không được đưa lên Git và không được SQL*Plus tự động đọc. Repository không bao gồm bộ chạy Python/PowerShell.
+| Thành phần PL/SQL                | Nghiệp vụ                                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DOANHTHUNGAY`, `TONGCK`         | Tính doanh thu và tổng chiết khấu theo ngày, chi nhánh                                          |
+| `TIMKIEM`, `TTDH`                | Tra cứu vận đơn theo chi nhánh, trạng thái hoặc số điện thoại                                   |
+| `HANGCHAY`, `KIEMHANG`, `SOHANG` | Thống kê hàng bán chạy, kiểm tra tồn kho và số lượng bán                                        |
+| `CUOINGAY`, `GIAO`, `GIAM`       | Xem tồn kho hiện tại, vận đơn sắp đến hạn và hàng đang giảm giá                                 |
+| Trigger `CAPNHAT`                | Điều chỉnh tồn kho khi thêm/sửa/xóa chi tiết hóa đơn bán; kiểm tra số lượng và tồn kho khả dụng |
+| Trigger `UPCOD`                  | Tính COD khi thêm vận đơn từ tiền hàng, giảm giá, phí và khoản đã thanh toán                    |
 
-Mã đã được rà soát tĩnh; cần biên dịch và kiểm thử tích hợp trên Oracle trước khi sử dụng thực tế.
+Phần giao dịch mô phỏng **Lost Update** và sử dụng `SELECT FOR UPDATE` để khóa dòng. Phần quản trị gồm **ARCHIVELOG**, backup RMAN **level 0**, **level 1 differential**, archived log, restore/recovery toàn database và **Flashback Drop**.
+
+## 📂 Cấu trúc thư mục
+
+```text
+Hygge OracleDB/
+├── README.md
+├── .gitignore
+├── docs/                         # ERD và sơ đồ quan hệ
+├── sql/
+│   ├── 01_create_tablespaces.sql  # Tạo 5 tablespace
+│   ├── 02_create_users.sql        # Tạo 4 user/schema và quota
+│   ├── 03_create_tables.sql       # Tạo bảng, khóa chính, CHECK và UNIQUE
+│   ├── 04_grant_privileges.sql    # Cấp quyền và tạo khóa ngoại
+│   ├── 05_create_indexes.sql      # Tạo index bổ sung
+│   ├── 06_create_sequences.sql    # Tạo sequence sinh mã
+│   └── 07_insert_sample_data.sql  # Nạp dữ liệu mẫu
+├── plsql/
+│   ├── auto_id_triggers.sql       # Trigger tự sinh mã
+│   ├── functions.sql              # 2 function
+│   ├── procedures.sql             # 8 procedure
+│   └── business_triggers.sql      # 2 trigger nghiệp vụ và kiểm tra biên dịch
+├── reports/                      # Báo cáo tồn kho và kinh doanh
+├── transactions/                 # Hai session mô phỏng Lost Update và khóa dòng
+├── screenshots/                  # Ảnh minh họa tồn kho trước và sau trigger
+└── administration/
+    ├── archive_log.sql            # Bật ARCHIVELOG
+    ├── rman/                     # Cấu hình, backup và restore/recovery
+    └── flashback/                # Khôi phục bảng từ recycle bin
+```
+
+## Thứ tự triển khai
+
+Khởi tạo trên **schema mới**, bằng tài khoản DBA tại PDB đích. Sử dụng SQL\*Plus hoặc chế độ **Run Script** trong SQL Developer.
+
+1. Thực hiện các file SQL **01–06** theo thứ tự để tạo cấu trúc, cấp quyền và tạo sequence.
+2. Tạo trigger sinh mã trong `plsql/auto_id_triggers.sql`.
+3. Nạp dữ liệu mẫu bằng SQL **07**, trước khi bật trigger nghiệp vụ.
+4. Biên dịch lần lượt `functions.sql`, `procedures.sql`, `business_triggers.sql`. File cuối kiểm tra đủ 12 đối tượng nghiệp vụ `VALID` rồi bật 2 trigger.
+
+Đường dẫn datafile được nhập tại file **01**; mật khẩu 4 user được nhập ẩn tại file **02**. Các script nhận tham số trực tiếp.
+
+Các kịch bản giao dịch và quản trị được thực hiện riêng. ARCHIVELOG cần `SYSDBA` và cửa sổ bảo trì; RMAN dùng `SYSBACKUP` hoặc `SYSDBA` tại CDB root/non-CDB. [Chi tiết tham số và điều kiện backup/recovery](administration/rman/README.md).

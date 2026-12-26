@@ -3,4 +3,3 @@
 *.md text eol=lf
 *.rman text eol=lf
 *.png binary
-*.pdf binary

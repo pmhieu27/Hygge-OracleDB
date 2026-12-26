@@ -4,7 +4,6 @@
 -- Dung hai ket noi USER_CORE doc lap, tat autocommit, chi chay tung khoi duoc chon.
 -- Khong chay toan bo file. Thu tu cac buoc duoc danh so chung cho hai session.
 -- Du lieu demo: HH0001 / CNSG01. Ghi lai ton kho cu de hoan tra sau bai tap.
--- Chi thuc hien tren database thuc hanh, khi khong co giao dich khac.
 
 -- ----------- CHUAN BI - CA HAI SESSION KHONG CON GIAO DICH MO -----------
 SELECT SOLUONGTONKHO

@@ -31,8 +31,6 @@ DECLARE
         IF P_DELTA = 0 THEN
             RETURN;
         END IF;
-
-        -- Atomic guarded update: concurrent sales cannot consume the same stock.
         UPDATE USER_CORE.HANG_CHINHANH
         SET SOLUONGTONKHO = SOLUONGTONKHO + P_DELTA
         WHERE MACHINHANH = P_BRANCH
